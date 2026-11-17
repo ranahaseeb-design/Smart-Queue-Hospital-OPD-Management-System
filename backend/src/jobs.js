@@ -2,8 +2,9 @@
 /**
  * Scheduled background jobs (setInterval based, no external scheduler needed):
  *
- *  - Hourly congestion / peak-hour forecast refresh (FR-17): AI /ai/jobs/forecast, falling back
- *    to the JS seasonal baseline. After each refresh, HIGH/CRITICAL forecasts for the coming hour
+ *  - Hourly congestion / peak-hour forecast refresh (FR-17): AI /ai/jobs/forecast (3 attempts,
+ *    15 s apart), falling back to the JS seasonal baseline; after a fallback the refresh is tried
+ *    again 5 minutes later instead of an hour later (e.g. after the PC wakes from sleep). After each refresh, HIGH/CRITICAL forecasts for the coming hour
  *    are pushed to subscribed administrators as `alert` events.
  *  - Nightly maintenance, run once per calendar day (checked every minute, and once at start-up):
  *      * end-of-day closure: unserved WAITING/CALLED/SKIPPED tokens of past days -> NO_SHOW (with
@@ -32,6 +33,8 @@ const { models, sess } = require('./db');
 const FORECAST_INTERVAL_MS = 60 * 60 * 1000;
 const DAILY_CHECK_INTERVAL_MS = 60 * 1000;
 const STARTUP_DELAY_MS = 3 * 1000;
+const FALLBACK_RETRY_MS = 5 * 60 * 1000;
+const FORECAST_AI_ATTEMPTS = 3;
 
 /** Daily maintenance (end-of-day closure + rolling consult averages). */
 async function runDailyMaintenance(db, now = time.clock.now()) {
@@ -42,7 +45,7 @@ async function runDailyMaintenance(db, now = time.clock.now()) {
 
 /** Forecast refresh followed by `alert` events for HIGH/CRITICAL forecasts of the next hour. */
 async function runForecastRefresh(db, now = time.clock.now()) {
-  const result = await forecastService.runForecasts(db, { now });
+  const result = await forecastService.runForecasts(db, { now, aiAttempts: FORECAST_AI_ATTEMPTS });
   const horizon = time.formatDateTime(new Date(now.getTime() + 60 * 60 * 1000)).replace(' ', 'T');
   const alerts = await analyticsService.alerts(db, null, now);
   for (const alert of alerts) {
@@ -91,7 +94,19 @@ function start(db, { logger = console } = {}) {
     }
   };
 
-  const forecastJob = guarded('forecast-refresh', () => runForecastRefresh(db));
+  let retryTimer = null;
+  const forecastJob = guarded('forecast-refresh', async () => {
+    const result = await runForecastRefresh(db);
+    // Fell back because the AI did not answer: try again soon (one pending retry at a time).
+    if (result && result.source === 'baseline' && !retryTimer && !stopped) {
+      retryTimer = setTimeout(() => {
+        retryTimer = null;
+        forecastJob();
+      }, FALLBACK_RETRY_MS);
+      if (typeof retryTimer.unref === 'function') retryTimer.unref();
+    }
+    return result;
+  });
   const dailyJob = guarded('daily-maintenance', async () => {
     const today = time.today();
     if (lastMaintenanceDate === today) return undefined;
@@ -127,6 +142,7 @@ function start(db, { logger = console } = {}) {
   return {
     stop() {
       stopped = true;
+      if (retryTimer) clearTimeout(retryTimer);
       for (const { t, repeat } of timers) (repeat ? clearInterval : clearTimeout)(t);
       timers.length = 0;
     },

@@ -127,6 +127,8 @@ router.get('/forecast-status', async (req, res) => {
         generatedAt: time.toApi(latest.generatedAt),
         // Backtest of the run that wrote these rows (Section 6.7.2): RF vs seasonal baseline MAE.
         evaluation: lastRun && lastRun.engine === latest._id ? lastRun.evaluation : null,
+        // Why the last run fell back to the seasonal baseline (null when it did not).
+        fallbackReason: latest._id === 'baseline' && lastRun && lastRun.engine === 'baseline' ? lastRun.fallbackReason || null : null,
       }
       : null,
     waitModel,

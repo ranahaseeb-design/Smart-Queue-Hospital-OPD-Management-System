@@ -42,7 +42,14 @@ export default function ForecastStatusBanner({ refreshKey }) {
           <>
             {fmtNum(f.rows, 0)} hourly rows{f.generatedAt ? ` · generated ${f.generatedAt.replace('T', ' ').slice(0, 16)}` : ''}
             {f.source === 'seasonal-baseline' && ' — the AI backtest found the seasonal baseline clearly more accurate this time.'}
-            {f.source === 'baseline' && ' — the AI service was unavailable; run the forecast again once it is up.'}
+            {f.source === 'baseline' && (
+              <>
+                {` — the AI service did not answer${f.fallbackReason ? ` (${f.fallbackReason})` : ''}. `}
+                {s.aiAvailable
+                  ? 'It is reachable now: press “Run forecast now” for the Random Forest forecast.'
+                  : 'The system tries again automatically every few minutes.'}
+              </>
+            )}
             {' · '}
           </>
         )}

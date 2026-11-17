@@ -179,16 +179,18 @@ const ENGINE_LABELS = {
  * better in the backtest, or the engine the caller asks for), JS seasonal baseline as fallback.
  * The outcome (engine, backtest MAEs) is remembered for the Forecasts status banner.
  */
-async function runForecasts(db, { now = time.clock.now(), days = 7, preferAi = true, engine = 'auto' } = {}) {
+async function runForecasts(db, { now = time.clock.now(), days = 7, preferAi = true, engine = 'auto', aiAttempts = 1 } = {}) {
   let outcome;
+  let fallbackReason = preferAi ? null : 'AI not requested';
   if (preferAi) {
-    const result = await ai.runForecastJob(days, engine);
+    const result = await ai.runForecastJob(days, engine, { attempts: aiAttempts });
     if (result && result.pending) {
       // The AI job is busy or still running and will write its own rows: running the baseline now
       // would race with it on the same forecast hours.
       throw conflict('An AI forecast job is still running; try again in a few minutes');
     }
-    if (result) {
+    if (result && result.unavailable) fallbackReason = result.reason;
+    else if (result) {
       const ev = result.evaluation || {};
       outcome = {
         generated: Number(result.generated) || 0,
@@ -200,7 +202,7 @@ async function runForecasts(db, { now = time.clock.now(), days = 7, preferAi = t
   }
   if (!outcome) {
     const generated = await runBaselineForecast(db, { now, days });
-    outcome = { generated, source: 'baseline', engine: 'baseline', evaluation: null };
+    outcome = { generated, source: 'baseline', engine: 'baseline', evaluation: null, fallbackReason };
   }
   outcome.engineLabel = ENGINE_LABELS[outcome.engine] || outcome.engine;
   outcome.generatedAt = time.toApi(now);

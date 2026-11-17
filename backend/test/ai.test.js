@@ -17,6 +17,7 @@ const fake = {
   tokenHeaders: [],
   retrainBusy: false,
   forecastBusy: false,
+  healthFailures: 0, // next N /health calls answer 503 (a hiccup, e.g. the PC waking from sleep)
   rejectToken: false, // simulates an AI_SERVICE_TOKEN mismatch between backend and AI service
 };
 let server;
@@ -35,7 +36,13 @@ function startFakeAi() {
         res.writeHead(status, { 'Content-Type': 'application/json' });
         res.end(JSON.stringify(data));
       };
-      if (req.method === 'GET' && req.url === '/health') return send(200, { status: 'ok', activeModel: 'rf-test', db: true });
+      if (req.method === 'GET' && req.url === '/health') {
+        if (fake.healthFailures > 0) {
+          fake.healthFailures -= 1;
+          return send(503, { detail: 'database not ready' });
+        }
+        return send(200, { status: 'ok', activeModel: 'rf-test', db: true });
+      }
       // Like the real service: every /ai/* call needs the shared secret.
       if (req.url.startsWith('/ai/')) {
         fake.tokenHeaders.push(req.headers['x-ai-service-token']);
@@ -218,6 +225,19 @@ test('a token mismatch is a 503 (not a client error) and health reports the AI a
   assert.equal((await ctx.api.get('/health')).body.ai, true);
 });
 
+test('forecast job: a short AI hiccup is retried instead of falling back for an hour', async () => {
+  const ai = require('../src/services/aiClient');
+  ai.reset();
+  fake.healthFailures = 1;
+  const once = await ai.runForecastJob(7, 'auto', { attempts: 1 });
+  assert.equal(once.unavailable, true);
+  assert.match(once.reason, /database not ready/);
+  fake.healthFailures = 1;
+  const retried = await ai.runForecastJob(7, 'auto', { attempts: 2, retryDelayMs: 10 });
+  assert.equal(typeof retried.generated, 'number', JSON.stringify(retried));
+  fake.healthFailures = 0;
+});
+
 test('a busy AI forecast job is a 409 and the baseline does not run over it', async () => {
   const admin = await ctx.login('admin');
   const { Forecast } = ctx.models;
@@ -280,6 +300,10 @@ test('AI service down: baseline predictions, JS ranking, baseline forecast, 503 
   const run = await ctx.api.post('/admin/forecasts/run', admin);
   assert.equal(run.body.source, 'baseline');
   assert.ok(run.body.generated > 0);
+  assert.match(run.body.fallbackReason, /unreachable|did not answer|timed out/);
+  const status = await ctx.api.get('/admin/forecast-status', admin);
+  assert.equal(status.body.forecast.source, 'baseline');
+  assert.equal(status.body.forecast.fallbackReason, run.body.fallbackReason);
   const models = await ctx.api.get('/admin/models', admin);
   assert.equal(models.status, 503);
   assert.equal(models.body.error.code, 'AI_UNAVAILABLE');

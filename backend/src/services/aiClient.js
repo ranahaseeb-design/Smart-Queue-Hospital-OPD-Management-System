@@ -137,17 +137,40 @@ async function rankBranches(weights, candidates) {
  * AI service is unavailable (caller runs the JS baseline).
  * Long-running job: a quick health probe first (1.5 s), then a longer job timeout.
  */
-async function runForecastJob(days, engine = 'auto') {
-  if (!enabled() || breakerOpen()) return null;
-  try {
-    await request('GET', '/health');
-    const data = await request('POST', '/ai/jobs/forecast', { days, engine }, config.ai.jobTimeoutMs, { job: true });
-    if (!data || typeof data.generated !== 'number') return null;
-    return data;
-  } catch (err) {
-    if (err.status === 409 || err.timedOut) return { pending: true };
-    return null;
+const wait = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
+
+/**
+ * Forecast job (FR-17). Returns the AI result, `{ pending: true }` when an AI job is busy or still
+ * running, or `{ unavailable: true, reason }`. `attempts` > 1 retries after `retryDelayMs` (longer
+ * than the breaker), so a short hiccup — e.g. the PC waking from sleep — does not force the
+ * seasonal-baseline fallback for a whole hour.
+ */
+async function runForecastJob(days, engine = 'auto', { attempts = 1, retryDelayMs = BREAKER_MS + 1000 } = {}) {
+  if (!enabled()) return { unavailable: true, reason: 'the AI service is not configured (AI_SERVICE_URL)' };
+  let reason = null;
+  for (let attempt = 1; attempt <= attempts; attempt += 1) {
+    if (attempt > 1) await wait(retryDelayMs);
+    if (breakerOpen()) {
+      reason = 'the AI service did not answer a moment ago';
+      continue;
+    }
+    try {
+      await request('GET', '/health');
+    } catch (err) {
+      reason = err.message;
+      continue;
+    }
+    try {
+      const data = await request('POST', '/ai/jobs/forecast', { days, engine }, config.ai.jobTimeoutMs, { job: true });
+      if (data && typeof data.generated === 'number') return data;
+      reason = 'the AI service returned an unexpected answer';
+    } catch (err) {
+      // 409 = a job is already running; a timeout of this long job means it is still working.
+      if (err.status === 409 || err.timedOut) return { pending: true };
+      reason = err.message;
+    }
   }
+  return { unavailable: true, reason: reason || 'the AI service is unavailable' };
 }
 
 /**
