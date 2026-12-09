@@ -360,17 +360,17 @@ export default function UnifiedLoginPage() {
   return (
     <main className="portal-page portal-page--split">
       <aside className="portal-aside" aria-label="About Smart OPD">
-        <Link to="/welcome" className="portal-aside-brand">
+        <span className="portal-aside-brand">
           <span className="portal-aside-mark" aria-hidden="true">
             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.6" strokeLinecap="round"><path d="M12 6v12M6 12h12" /></svg>
           </span>
           Smart OPD
-        </Link>
+        </span>
         <div className="portal-aside-copy">
           <h2>Every OPD queue, live, in one place.</h2>
           <p>Patients follow their token from home. Doctors call the next patient with one tap. Administrators see every branch as it happens.</p>
         </div>
-        <Link to="/welcome" className="portal-aside-back">About Smart OPD</Link>
+        <Link to="/display" className="portal-aside-back">Open the waiting-room board</Link>
       </aside>
       <div className="portal-main">
       <ThemeToggle className="portal-theme" />

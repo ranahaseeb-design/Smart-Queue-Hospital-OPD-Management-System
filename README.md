@@ -103,10 +103,7 @@ cd staff-dashboard && npm install
 cd admin-dashboard && npm install && npm run dev
 ```
 
-Open <http://localhost:5174>. Visitors who are not signed in see the **product page** (also at
-`/welcome`): a live token-board demo, the rooms of Model Town right now, the patient journey, a
-screen for each role, how waits are predicted and how branches are compared. **Sign in** opens the
-login page, which shows every login type; doctors and staff get the
+Open <http://localhost:5174>. The login page shows every login type; doctors and staff get the
 queue console, branch and hospital administrators get the admin screens, and patients get the
 **Patient Portal & token kiosk** — same address.
 
@@ -162,7 +159,7 @@ amber for the number being served and the main action, recovery green and alert 
 Headings and token numbers use *Bricolage Grotesque*; everything people read uses *Atkinson
 Hyperlegible*, a typeface designed for low-vision readers (many OPD patients are elderly). Both are
 bundled with the app (no internet needed). Token numbers appear as a split-flap display
-(`staff-dashboard/src/components/TokenFlap.jsx`) on the product page, the patient's token pass,
+(`staff-dashboard/src/components/TokenFlap.jsx`) on the patient's token pass,
 the doctor's console and the waiting-room board; a digit only flips when it changes, and
 reduced-motion settings turn the animation off. Colours live in `staff-dashboard/src/styles/tokens.css`
 (dark and light themes) and the brand layer in `brand.css`.
