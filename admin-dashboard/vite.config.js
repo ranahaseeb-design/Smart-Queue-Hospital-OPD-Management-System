@@ -15,7 +15,7 @@ export default defineConfig({
   plugins: [react()],
   resolve: {
     alias: { '@staff': staffSrc },
-    dedupe: ['react', 'react-dom', 'react-router-dom', 'socket.io-client'],
+    dedupe: ['react', 'react-dom', 'react-router-dom', 'socket.io-client', 'framer-motion'],
   },
   server: {
     port: 5174,

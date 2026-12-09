@@ -1,14 +1,17 @@
-// Shared sign-in of the Smart OPD Dashboard (FR-01): all four login types on one screen.
-// Every card opens its form here. The card is sent as `portal`, so the backend refuses an account
+// Shared sign-in of the Smart OPD Dashboard (FR-01): all five login types on one screen.
+// Left: the clinical-teal brand panel with live system status (GET /api/health, /api/display).
+// Right: the role stack — a gliding highlight (framer-motion layoutId "activeRolePill") follows the
+// hovered or chosen role, and the chosen role's form opens inline under it. The card is sent as `portal`, so the backend refuses an account
 // of another type before issuing a token (roles matrix, Section 3.2). After sign-in the page
 // reloads into the account's section: admin screens or doctor/staff screens.
 // Styled only by tokens.css + portal.css (no section stylesheet is loaded on this page).
 import { useEffect, useId, useRef, useState } from 'react';
+import { AnimatePresence, motion, useReducedMotion } from 'framer-motion';
+import { Activity, BrainCircuit, Building2, ChevronRight, ClipboardList, ShieldCheck, Stethoscope, Ticket, Users } from 'lucide-react';
 import { Link, useLocation, useSearchParams } from 'react-router-dom';
-import { api, errorMessage } from '../api/client.js';
-import LoginPortalPicker, { PortalIcon } from '@staff/components/LoginPortalPicker.jsx';
+import { API_URL, api, errorMessage } from '../api/client.js';
 import ThemeToggle from '../components/ThemeToggle.jsx';
-import { portalById } from '@staff/utils/loginPortals.js';
+import { LOGIN_PORTALS, portalById } from '@staff/utils/loginPortals.js';
 import { destinationAfterLogin, saveSession } from '../utils/unifiedSession.js';
 import { safeReturnPath } from '../utils/navigation.js';
 import { useDemoTools } from '@staff/utils/demoMode.js';
@@ -199,7 +202,7 @@ function RegisterForm({ onCancel }) {
   );
 }
 
-function LoginForm({ portal, onBack, returnTo }) {
+function LoginForm({ portal, returnTo }) {
   const [identifier, setIdentifier] = useState('');
   const [password, setPassword] = useState('');
   const [showPassword, setShowPassword] = useState(false);
@@ -241,22 +244,8 @@ function LoginForm({ portal, onBack, returnTo }) {
   }
 
   return (
-    <section className="portal-form-view" aria-labelledby={headingId}>
-      <button type="button" className="portal-back" onClick={onBack}>
-        <PortalIcon name="arrowLeft" />
-        Back to login options
-      </button>
-
-      <div className="portal-form-head">
-        <span className="portal-icon portal-icon--lg" aria-hidden="true">
-          <PortalIcon name={portal.icon} />
-        </span>
-        <div>
-          <h2 id={headingId} className="portal-form-title">{portal.title}</h2>
-          <p className="portal-form-subtitle">{portal.subtitle}</p>
-        </div>
-      </div>
-
+    <section className="portal-form-view portal-form-view--inline" aria-labelledby={headingId}>
+      <h2 id={headingId} className="sr-only">{portal.title}</h2>
       {registering ? <RegisterForm onCancel={() => setRegistering(false)} /> : (
       <form onSubmit={submit} noValidate aria-describedby={error ? errorId : undefined}>
         <div className="portal-field">
@@ -348,59 +337,170 @@ function DemoToolsSwitch() {
   );
 }
 
+const ROLE_ICONS = { patient: Ticket, doctor: Stethoscope, staff: Users, 'branch-admin': Building2, 'hospital-admin': ShieldCheck };
+const PILL_SPRING = { type: 'spring', stiffness: 420, damping: 34 };
+
+function formatUptime(seconds) {
+  if (!Number.isFinite(seconds)) return null;
+  const m = Math.floor(seconds / 60);
+  if (m < 1) return 'just started';
+  if (m < 60) return `${m} min`;
+  const h = Math.floor(m / 60);
+  return h < 24 ? `${h} h ${m % 60} min` : `${Math.floor(h / 24)} d ${h % 24} h`;
+}
+
+/** Live status of the running system for the brand panel (real numbers only; offline says so). */
+function useSystemStatus() {
+  const [status, setStatus] = useState({ state: 'loading' });
+  useEffect(() => {
+    let alive = true;
+    async function load() {
+      try {
+        const [health, board] = await Promise.all([
+          fetch(`${API_URL}/api/health`).then((r) => r.json()),
+          fetch(`${API_URL}/api/display`).then((r) => (r.ok ? r.json() : null)).catch(() => null),
+        ]);
+        if (!alive) return;
+        const rooms = (board?.servicePoints || []).filter((sp) => sp.type === 'OPD');
+        setStatus({
+          state: health?.status === 'ok' ? 'online' : 'degraded',
+          uptime: formatUptime(health?.uptimeSeconds),
+          aiModel: health?.ai ? health.aiActiveModel : null,
+          branches: board?.branches?.length ?? null,
+          branchName: board?.branch?.name ?? null,
+          rooms: rooms.length,
+          waiting: rooms.reduce((n, r) => n + (r.waiting || 0), 0),
+        });
+      } catch {
+        if (alive) setStatus({ state: 'offline' });
+      }
+    }
+    load();
+    const t = setInterval(load, 20000);
+    return () => {
+      alive = false;
+      clearInterval(t);
+    };
+  }, []);
+  return status;
+}
+
+function LoginAside() {
+  const s = useSystemStatus();
+  return (
+    <aside className="portal-aside" aria-label="Smart OPD system status">
+      <span className="portal-aside-brand">
+        <span className="portal-aside-mark" aria-hidden="true">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.6" strokeLinecap="round"><path d="M12 6v12M6 12h12" /></svg>
+        </span>
+        Smart OPD
+      </span>
+
+      <div className="portal-aside-copy">
+        <h2>Every OPD queue, live, in one place.</h2>
+        <p>Patients follow their token from home. Doctors call the next patient with one tap. Administrators see every branch as it happens.</p>
+      </div>
+
+      <div className="portal-status" role="status" aria-live="polite">
+        <div className={`portal-status-head is-${s.state}`}>
+          <span className="portal-status-dot" aria-hidden="true" />
+          {s.state === 'loading' && 'Checking the system…'}
+          {s.state === 'online' && `System online${s.uptime ? ` for ${s.uptime}` : ''}`}
+          {s.state === 'degraded' && 'Database unreachable — retrying'}
+          {s.state === 'offline' && 'Server offline — retrying every 20 seconds'}
+        </div>
+        {s.state === 'online' && (
+          <dl className="portal-status-grid">
+            <div><dt><Activity size={15} aria-hidden="true" /> Waiting now</dt><dd>{s.waiting}<small> at {s.branchName}</small></dd></div>
+            <div><dt><ClipboardList size={15} aria-hidden="true" /> OPD rooms</dt><dd>{s.rooms}<small> in {s.branches} branches</small></dd></div>
+            <div className="is-wide"><dt><BrainCircuit size={15} aria-hidden="true" /> Wait prediction</dt><dd className="is-ai">{s.aiModel ? `Random Forest ${s.aiModel}` : 'Formula (AI service offline)'}</dd></div>
+          </dl>
+        )}
+      </div>
+
+      <Link to="/welcome" className="portal-aside-back">About Smart OPD</Link>
+    </aside>
+  );
+}
+
+/** The five roles; hovering or choosing one moves the shared highlight, choosing opens its form. */
+function RoleStack({ selected, onSelect, returnTo }) {
+  const [hovered, setHovered] = useState(null);
+  const reduce = useReducedMotion();
+  const pillOn = hovered || selected?.id || null;
+  return (
+    <div className="role-stack" role="list" aria-label="Login options" onMouseLeave={() => setHovered(null)}>
+      {LOGIN_PORTALS.map((portal) => {
+        const Icon = ROLE_ICONS[portal.id] || Ticket;
+        const open = selected?.id === portal.id;
+        return (
+          <div key={portal.id} role="listitem" className={`role-item${open ? ' is-open' : ''}${portal.featured ? ' is-featured' : ''}`}>
+            <button
+              type="button"
+              className="role-row"
+              aria-expanded={open}
+              aria-controls={`role-form-${portal.id}`}
+              onMouseEnter={() => setHovered(portal.id)}
+              onFocus={() => setHovered(portal.id)}
+              onClick={() => onSelect(open ? null : portal)}
+            >
+              {pillOn === portal.id && (
+                <motion.span layoutId="activeRolePill" className="role-pill" transition={reduce ? { duration: 0 } : PILL_SPRING} aria-hidden="true" />
+              )}
+              <span className="role-icon" aria-hidden="true"><Icon size={22} strokeWidth={1.8} /></span>
+              <span className="role-text">
+                <span className="role-title">{portal.title}</span>
+                <span className="role-sub">{portal.subtitle}</span>
+              </span>
+              <motion.span className="role-go" aria-hidden="true" animate={{ rotate: open ? 90 : 0 }} transition={PILL_SPRING}>
+                <ChevronRight size={18} />
+              </motion.span>
+            </button>
+            <AnimatePresence initial={false}>
+              {open && (
+                <motion.div
+                  id={`role-form-${portal.id}`}
+                  className="role-form"
+                  initial={reduce ? false : { height: 0, opacity: 0 }}
+                  animate={{ height: 'auto', opacity: 1 }}
+                  exit={reduce ? { opacity: 0 } : { height: 0, opacity: 0 }}
+                  transition={{ type: 'spring', stiffness: 300, damping: 32 }}
+                >
+                  <div className="role-form-inner">
+                    <LoginForm key={portal.id} portal={portal} returnTo={returnTo} />
+                  </div>
+                </motion.div>
+              )}
+            </AnimatePresence>
+          </div>
+        );
+      })}
+    </div>
+  );
+}
+
 export default function UnifiedLoginPage() {
   const location = useLocation();
   const [params, setParams] = useSearchParams();
   const selected = portalById(params.get('portal'));
   const returnTo = location.state?.from;
 
-  const choose = (portal) => setParams({ portal: portal.id }, { state: location.state });
-  const back = () => setParams({}, { state: location.state });
+  const choose = (portal) => setParams(portal ? { portal: portal.id } : {}, { state: location.state, replace: true });
 
   return (
     <main className="portal-page portal-page--split">
-      <aside className="portal-aside" aria-label="About Smart OPD">
-        <span className="portal-aside-brand">
-          <span className="portal-aside-mark" aria-hidden="true">
-            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.6" strokeLinecap="round"><path d="M12 6v12M6 12h12" /></svg>
-          </span>
-          Smart OPD
-        </span>
-        <div className="portal-aside-copy">
-          <h2>Every OPD queue, live, in one place.</h2>
-          <p>Patients follow their token from home. Doctors call the next patient with one tap. Administrators see every branch as it happens.</p>
-        </div>
-        <Link to="/display" className="portal-aside-back">Open the waiting-room board</Link>
-      </aside>
+      <LoginAside />
       <div className="portal-main">
-      <ThemeToggle className="portal-theme" />
-      <div className={`portal-shell${selected ? ' portal-shell--form' : ''}`}>
-        <header className="portal-header">
-          <span className="portal-brand" aria-hidden="true">
-            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="3" strokeLinecap="round">
-              <path d="M12 5v14M5 12h14" />
-            </svg>
-          </span>
-          <h1 className="portal-app-name">Smart OPD</h1>
-          {!selected && (
-            <>
-              <p className="portal-welcome">Sign in</p>
-              <p className="portal-lead">Choose how you use Smart OPD</p>
-            </>
-          )}
-        </header>
-
-        {selected ? (
-          <LoginForm key={selected.id} portal={selected} onBack={back} returnTo={returnTo} />
-        ) : (
-          <LoginPortalPicker localApp="all" onSelect={choose} />
-        )}
-
-        <p className="portal-footnote">
-          Your role is verified when you sign in.
-        </p>
-        <DemoToolsSwitch />
-      </div>
+        <ThemeToggle className="portal-theme" />
+        <div className="portal-shell portal-shell--roles">
+          <header className="portal-header">
+            <p className="portal-welcome">Sign in</p>
+            <p className="portal-lead">Choose how you use Smart OPD. Patients can get a token without a password.</p>
+          </header>
+          <RoleStack selected={selected} onSelect={choose} returnTo={returnTo} />
+          <p className="portal-footnote">Your role is verified when you sign in.</p>
+          <DemoToolsSwitch />
+        </div>
       </div>
     </main>
   );

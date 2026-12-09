@@ -94,6 +94,8 @@ function createApp() {
       db: config.db.client,
       ai: Boolean(aiHealth && aiHealth.status === 'ok'),
       aiActiveModel: aiHealth ? aiHealth.activeModel || null : null,
+      // Seconds since this API process started (sign-in page "system online for …").
+      uptimeSeconds: Math.round(process.uptime()),
     });
   });
 

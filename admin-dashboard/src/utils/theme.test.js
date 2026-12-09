@@ -25,7 +25,7 @@ const throwingStorage = {
 describe('theme toggle: Dark <-> Light, dark default (Decision 5)', () => {
   it('has exactly two themes and dark is the default', () => {
     expect(THEMES).toEqual(['dark', 'light']);
-    expect(DEFAULT_THEME).toBe('dark');
+    expect(DEFAULT_THEME).toBe('light');
     expect(THEME_KEY).toBe('smartopd.theme');
   });
 
@@ -38,7 +38,7 @@ describe('theme toggle: Dark <-> Light, dark default (Decision 5)', () => {
 
   it('normalises anything that is not "light" to dark', () => {
     expect(normaliseTheme('light')).toBe('light');
-    ['dark', 'system', 'purple', '', null, undefined, 1].forEach((v) => expect(normaliseTheme(v)).toBe('dark'));
+    ['light', 'system', 'purple', '', null, undefined, 1].forEach((v) => expect(normaliseTheme(v)).toBe('light'));
   });
 
   it('stores the choice under smartopd.theme and reads it back', () => {

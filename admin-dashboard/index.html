@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="en" data-theme="dark">
+<html lang="en" data-theme="light">
   <head>
     <meta charset="UTF-8" />
     <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
@@ -11,9 +11,9 @@
       // Apply the saved theme before the first paint (Decision 5): "light" only when stored,
       // otherwise dark. The OS colour scheme is not followed. Storage may be blocked.
       (function () {
-        var t = 'dark';
+        var t = 'light';
         try {
-          if (localStorage.getItem('smartopd.theme') === 'light') t = 'light';
+          if (localStorage.getItem('smartopd.theme') === 'dark') t = 'dark';
         } catch (e) { /* storage blocked: dark */ }
         document.documentElement.setAttribute('data-theme', t);
       })();

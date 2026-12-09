@@ -1,21 +1,21 @@
-// Theme switcher (Upgrade 2026, Decision 5 "Clinical Night"): two states, Dark <-> Light.
-// Dark is the default; the choice is stored under `smartopd.theme` ("dark" | "light") and applied as
-// <html data-theme="…">. Anything else, a missing value or blocked storage means dark. The OS colour
+// Theme switcher ("Clinical Tactile Light"): two states, Light <-> Dark.
+// Light is the default; the choice is stored under `smartopd.theme` ("dark" | "light") and applied as
+// <html data-theme="…">. Anything else, a missing value or blocked storage means light. The OS colour
 // scheme is no longer followed. index.html applies the same rule before React renders (no flash).
 import { useState } from 'react';
 import Icon from './Icon.jsx';
 
 export const THEME_KEY = 'smartopd.theme';
-export const DEFAULT_THEME = 'dark';
+export const DEFAULT_THEME = 'light';
 
-/** The other theme: dark -> light, light -> dark (unknown values count as dark). */
+/** The other theme: dark -> light, light -> dark (unknown values count as light). */
 export function nextTheme(mode) {
   return normalizeTheme(mode) === 'dark' ? 'light' : 'dark';
 }
 
-/** "light" stays light; everything else (missing, unknown, legacy "system") is dark. */
+/** "dark" stays dark; everything else (missing, unknown, legacy "system") is light. */
 export function normalizeTheme(value) {
-  return value === 'light' ? 'light' : DEFAULT_THEME;
+  return value === 'dark' ? 'dark' : DEFAULT_THEME;
 }
 
 export function readTheme() {

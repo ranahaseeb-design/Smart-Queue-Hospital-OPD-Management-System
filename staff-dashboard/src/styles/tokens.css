@@ -1,83 +1,83 @@
 /*
- * Smart OPD design tokens — "Token Board" (canonical copy, shared by every screen).
- * Components use the semantic tokens (--color-*, --text-*, --space-*, ...), never the raw
- * palette (--navy-*, --amber-*, ...), so both themes come from one set of styles.
+ * Smart OPD design tokens — "Swiss Pearl + Electric Indigo & Coral Pulse" (canonical copy).
+ * Components use the semantic tokens (--color-*, --text-*, --space-*, ...), never the raw palette.
  *
- * Identity: the amber LED "now serving" token board of a Pakistani OPD. Scrub navy surfaces,
- * token amber for the number being served and the main action, recovery green / alert red for
- * status. Type: Bricolage Grotesque for headings and token numbers, Atkinson Hyperlegible for
- * everything people read (designed for low-vision readers — many OPD patients are elderly).
+ * Alabaster canvas, white cards with crisp hairlines, obsidian / zinc ink. Electric indigo for
+ * actions and the brand, cerulean for AI predictions, branch routing and live telemetry, rose-coral
+ * ONLY for a token that is "Now serving". No medical green, teal or mint anywhere: low load and
+ * completed states use indigo, warnings amber, critical rose. Headings: Plus Jakarta Sans 800;
+ * controls: Inter; token numbers, timers and metrics: JetBrains Mono with tabular figures.
  *
- * Theme: DARK by default (navy #061527 background); light (ward mist #EEF3F8) is opt-in via
- * <html data-theme="light">. Contrast (NFR-03): body text >= 7:1, muted text >= 4.5:1.
- * Amber is light, so text ON amber is dark (--color-on-primary / --color-on-signal).
+ * Theme: LIGHT by default; dark (obsidian) is opt-in via <html data-theme="dark">. The lobby TV
+ * board always uses its own OLED obsidian palette (display/display.css).
  */
 
 :root {
   /* ---- Raw palette (do not use in components) ---- */
-  --navy-50: #eef3f8;   /* ward mist */
-  --navy-100: #dce6f1;
-  --navy-200: #b9cce2;
-  --navy-300: #8fa9c8;
-  --navy-400: #6683a8;
-  --navy-500: #47658a;
-  --navy-600: #33506f;
-  --navy-700: #233d59;
-  --navy-800: #17304b;
-  --navy-850: #0e2a47;  /* scrub navy */
-  --navy-900: #0a1f36;
-  --navy-950: #061527;
-
-  --amber-50: #fef6e7;
-  --amber-100: #fde9c2;
-  --amber-300: #f9c866;
-  --amber-400: #f7b640;
-  --amber-500: #f5a524;  /* token amber */
-  --amber-600: #d98a0b;
-  --amber-700: #a86806;
-  --amber-800: #7a4a06;
-
-  --green-50: #e6f5ee;
-  --green-300: #7dd3ae;
-  --green-400: #4cbf8e;
-  --green-500: #2e9e6a;  /* recovery green */
-  --green-700: #1a6447;
-
-  --red-400: #f27b7b;
-  --red-500: #d64545;    /* alert red */
-  --red-700: #9c2525;
-
-  --sky-300: #a9ccf5;
-  --sky-400: #7cb4f0;
-  --sky-600: #1f6fc4;
-
-  /* Legacy names some older rules still read: mapped onto the new palette. */
-  --slate-50: var(--navy-50);
-  --slate-100: var(--navy-100);
-  --slate-200: var(--navy-200);
-  --slate-300: var(--navy-300);
-  --slate-400: var(--navy-400);
-  --slate-500: var(--navy-500);
-  --slate-600: var(--navy-600);
-  --slate-700: var(--navy-700);
-  --slate-800: var(--navy-800);
-  --slate-900: var(--navy-900);
-  --slate-950: var(--navy-950);
-  --emerald-300: var(--amber-300);
-  --emerald-400: var(--amber-400);
-  --emerald-500: var(--amber-500);
-  --emerald-600: var(--amber-600);
-  --emerald-700: var(--amber-700);
+  --zinc-50: #fafafa;    /* Swiss alabaster */
+  --zinc-100: #f4f4f5;
+  --stone-100: #f3f4f6;  /* soft stone sections */
+  --zinc-200: #e4e4e7;
+  --zinc-300: #d4d4d8;
+  --zinc-400: #a1a1aa;
+  --zinc-500: #71717a;
+  --zinc-600: #52525b;   /* zinc slate body text */
+  --zinc-700: #3f3f46;
+  --zinc-800: #27272a;
+  --zinc-900: #18181b;
+  --zinc-950: #09090b;   /* obsidian */
+  --indigo-50: #eef2ff;
+  --indigo-100: #e0e7ff;
+  --indigo-200: #c7d2fe;
+  --indigo-300: #a5b4fc;
+  --indigo-400: #818cf8;
+  --indigo-600: #4f46e5; /* electric indigo */
+  --indigo-700: #4338ca;
+  --indigo-800: #3730a3;
+  --indigo-950: #1e1b4b;
+  --sky-100: #e0f2fe;
+  --sky-300: #7dd3fc;
+  --sky-400: #38bdf8;
+  --sky-600: #0284c7;    /* cerulean: AI + telemetry */
+  --sky-700: #0369a1;
+  --rose-50: #fff1f2;
+  --rose-300: #fda4af;
+  --rose-400: #fb7185;
+  --rose-500: #f43f5e;   /* coral pulse: Now serving */
+  --rose-600: #e11d48;
+  --rose-700: #be123c;
+  --amber-100: #fef3c7;
+  --amber-400: #fbbf24;
+  --amber-700: #b45309;
+  --amber-800: #92400e;
+  /* Legacy raw names some older rules still read (mapped off green/teal). */
+  --slate-50: var(--zinc-50);
+  --slate-100: var(--zinc-100);
+  --slate-200: var(--zinc-200);
+  --slate-300: var(--zinc-300);
+  --slate-400: var(--zinc-400);
+  --slate-500: var(--zinc-500);
+  --slate-600: var(--zinc-600);
+  --slate-700: var(--zinc-700);
+  --slate-800: var(--zinc-800);
+  --slate-900: var(--zinc-900);
+  --slate-950: var(--zinc-950);
+  --emerald-300: var(--indigo-300);
+  --emerald-400: var(--indigo-400);
+  --emerald-500: var(--indigo-600);
+  --emerald-600: var(--indigo-600);
+  --emerald-700: var(--indigo-700);
   --teal-300: var(--sky-300);
   --teal-400: var(--sky-400);
-  --teal-500: var(--sky-400);
+  --teal-500: var(--sky-600);
   --teal-600: var(--sky-600);
-  --teal-700: var(--sky-600);
+  --teal-700: var(--sky-700);
 
   /* ---- Typography ---- */
-  --font-display: 'Bricolage Grotesque Variable', 'Atkinson Hyperlegible', 'Inter Variable', system-ui, sans-serif;
-  --font-sans: 'Atkinson Hyperlegible', 'Inter Variable', 'Inter', system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
-  --font-mono: 'JetBrains Mono', ui-monospace, 'Cascadia Mono', 'Segoe UI Mono', Consolas, monospace;
+  --font-display: 'Plus Jakarta Sans Variable', 'Plus Jakarta Sans', 'Inter Variable', system-ui, sans-serif;
+  --tracking-display: -0.03em;
+  --font-sans: 'Inter Variable', 'Inter', system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
+  --font-mono: 'JetBrains Mono Variable', 'JetBrains Mono', ui-monospace, 'Cascadia Mono', Consolas, monospace;
 
   --text-xs: 0.75rem;      /* 12px — captions, table meta */
   --text-sm: 0.8125rem;    /* 13px — secondary text, badges */
@@ -116,9 +116,9 @@
 
   /* ---- Shape ---- */
   --radius-sm: 6px;    /* badges, small inputs */
-  --radius-md: 9px;    /* buttons, inputs */
-  --radius-lg: 12px;   /* cards, modals */
-  --radius-xl: 22px;   /* hero panels, token tickets */
+  --radius-md: 10px;   /* buttons, inputs */
+  --radius-lg: 14px;   /* cards, modals */
+  --radius-xl: 20px;   /* hero panels, token tickets */
   --radius-full: 999px;
 
   --border-width: 1px;
@@ -149,58 +149,65 @@
   /* ================= Dark theme (default) ================= */
   color-scheme: dark;
 
-  --color-bg: var(--navy-950);
-  --color-surface: var(--navy-900);
-  --color-surface-raised: #112a47;
-  --color-surface-sunken: #04101e;
-  --color-surface-hover: #12304f;
-  --color-overlay: rgba(3, 10, 20, 0.72);
+  /* ---- Semantic colours: LIGHT (default) ---- */
+  --color-bg: var(--zinc-50);
+  --color-bg-section: var(--stone-100);
+  --color-surface: #ffffff;
+  --color-surface-raised: #ffffff;
+  --color-surface-sunken: var(--stone-100);
+  --color-surface-hover: var(--zinc-100);
+  --color-overlay: rgba(9, 9, 11, 0.42);
 
-  --color-border: #1d3857;
-  --color-border-strong: #2c4b70;
-  --color-divider: #17324f;
+  --color-border: rgba(15, 23, 42, 0.08);
+  --color-border-strong: rgba(15, 23, 42, 0.16);
+  --color-divider: rgba(15, 23, 42, 0.07);
 
-  --color-text: #eaf1f8;
-  --color-text-muted: #b5c6da;
-  --color-text-subtle: #8da3bd;
-  --color-text-disabled: #5d7591;
-  --color-text-inverse: var(--navy-950);
+  --color-text: var(--zinc-950);
+  --color-text-muted: var(--zinc-600);
+  --color-text-subtle: var(--zinc-500);
+  --color-text-disabled: var(--zinc-400);
+  --color-text-inverse: #ffffff;
 
-  --color-primary: var(--amber-500);
-  --color-primary-hover: var(--amber-400);
-  --color-primary-active: var(--amber-300);
-  --color-on-primary: #1b1302;
-  --color-primary-soft: rgba(245, 165, 36, 0.14);
-  --color-primary-soft-hover: rgba(245, 165, 36, 0.22);
-  --color-primary-soft-text: var(--amber-300);
-  --color-focus-ring: rgba(245, 165, 36, 0.55);
+  --color-primary: var(--indigo-600);
+  --color-primary-hover: var(--indigo-700);
+  --color-primary-active: var(--indigo-800);
+  --color-on-primary: #ffffff;
+  --color-primary-soft: var(--indigo-50);
+  --color-primary-soft-hover: var(--indigo-100);
+  --color-primary-soft-text: var(--indigo-700);
+  --color-focus-ring: rgba(79, 70, 229, 0.35);
 
-  /* The token board signal: the number being served, live tickets. */
-  --color-signal: var(--amber-500);
-  --color-signal-soft: rgba(245, 165, 36, 0.12);
-  --color-signal-text: var(--amber-300);
-  --color-on-signal: #1b1302;
-  --color-brand: var(--navy-850);
+  /* "Now serving" — rose-coral, used for nothing else (no alert fatigue). */
+  --color-signal: var(--rose-500);
+  --color-signal-soft: var(--rose-50);
+  --color-signal-text: var(--rose-700);
+  --color-on-signal: #ffffff;
+  --color-brand: var(--indigo-600);
 
-  --color-accent: var(--sky-400);
-  --color-accent-soft: rgba(124, 180, 240, 0.14);
-  --color-accent-text: var(--sky-300);
+  /* AI predictions, branch routing and live telemetry — cerulean. */
+  --color-ai: var(--sky-600);
+  --color-ai-soft: var(--sky-100);
+  --color-ai-text: var(--sky-700);
 
-  --color-success: var(--green-400);
-  --color-success-soft: rgba(76, 191, 142, 0.15);
-  --color-success-text: var(--green-300);
-  --color-warning: #ff8a4c;
-  --color-warning-soft: rgba(255, 138, 76, 0.15);
-  --color-warning-text: #ffb38a;
-  --color-danger: var(--red-400);
-  --color-danger-hover: #f69a9a;
-  --color-danger-soft: rgba(242, 123, 123, 0.15);
-  --color-danger-text: #f9b0b0;
-  --color-info: var(--sky-400);
-  --color-info-soft: rgba(124, 180, 240, 0.15);
-  --color-info-text: var(--sky-300);
+  --color-accent: var(--sky-600);
+  --color-accent-soft: var(--sky-100);
+  --color-accent-text: var(--sky-700);
 
-  /* Domain colours */
+  /* Low load / completed: indigo (no green). */
+  --color-success: var(--indigo-600);
+  --color-success-soft: var(--indigo-50);
+  --color-success-text: var(--indigo-700);
+  --color-warning: var(--amber-700);
+  --color-warning-soft: var(--amber-100);
+  --color-warning-text: var(--amber-800);
+  --color-danger: var(--rose-600);
+  --color-danger-hover: var(--rose-700);
+  --color-danger-soft: var(--rose-50);
+  --color-danger-text: var(--rose-700);
+  --color-info: var(--sky-600);
+  --color-info-soft: var(--sky-100);
+  --color-info-text: var(--sky-700);
+
   --color-priority-emergency: var(--color-danger);
   --color-priority-emergency-soft: var(--color-danger-soft);
   --color-priority-elevated: var(--color-warning);
@@ -208,104 +215,105 @@
   --color-priority-appointment: var(--color-info);
   --color-priority-appointment-soft: var(--color-info-soft);
   --color-priority-normal: var(--color-text-subtle);
-  --color-priority-normal-soft: rgba(141, 163, 189, 0.14);
+  --color-priority-normal-soft: var(--zinc-100);
   --color-congestion-normal: var(--color-success);
   --color-congestion-high: var(--color-warning);
   --color-congestion-critical: var(--color-danger);
-  --color-live: var(--green-400);
+  --color-live: var(--sky-600);
 
-  /* Charts */
-  --chart-1: var(--amber-500);
-  --chart-2: var(--sky-400);
-  --chart-3: var(--green-400);
-  --chart-4: #c18cff;
-  --chart-5: #ff8a9a;
-  --chart-6: #5ed0d0;
-  --chart-grid: #17324f;
-  --chart-axis: var(--navy-300);
-  --chart-reference: var(--navy-100);
-  --chart-peak: rgba(242, 123, 123, 0.14);
+  --chart-1: var(--indigo-600);
+  --chart-2: var(--sky-600);
+  --chart-3: #8b5cf6;
+  --chart-4: var(--amber-700);
+  --chart-5: #db2777;
+  --chart-6: var(--zinc-500);
+  --chart-grid: rgba(15, 23, 42, 0.07);
+  --chart-axis: var(--zinc-500);
+  --chart-reference: var(--zinc-700);
+  --chart-peak: rgba(225, 29, 72, 0.08);
 
-  --shadow-xs: 0 1px 2px rgba(2, 8, 18, 0.45);
-  --shadow-sm: 0 1px 3px rgba(2, 8, 18, 0.5), 0 1px 2px rgba(2, 8, 18, 0.35);
-  --shadow-md: 0 6px 16px -4px rgba(2, 8, 18, 0.6), 0 2px 4px -2px rgba(2, 8, 18, 0.4);
-  --shadow-lg: 0 22px 44px -12px rgba(2, 8, 18, 0.7), 0 4px 8px -4px rgba(2, 8, 18, 0.45);
-  --shadow-glow: 0 0 0 1px rgba(245, 165, 36, 0.4), 0 10px 30px -8px rgba(245, 165, 36, 0.4);
+  --shadow-xs: 0 1px 2px rgba(15, 23, 42, 0.04);
+  --shadow-sm: 0 1px 2px rgba(15, 23, 42, 0.04), 0 12px 32px -8px rgba(15, 23, 42, 0.06);
+  --shadow-md: 0 2px 4px rgba(15, 23, 42, 0.04), 0 16px 36px -10px rgba(15, 23, 42, 0.12);
+  --shadow-lg: 0 4px 8px rgba(15, 23, 42, 0.04), 0 28px 56px -16px rgba(15, 23, 42, 0.2);
+  --shadow-glow: 0 0 0 1px rgba(79, 70, 229, 0.25), 0 12px 28px -10px rgba(79, 70, 229, 0.45);
 }
 
-/* ================= Light theme (opt-in: <html data-theme="light">) ================= */
-:root[data-theme='light'] {
-  color-scheme: light;
+/* ---- Semantic colours: DARK (opt-in) ---- */
+:root[data-theme='dark'] {
+  --color-bg: var(--zinc-950);
+  --color-bg-section: #111113;
+  --color-surface: var(--zinc-900);
+  --color-surface-raised: #1f1f23;
+  --color-surface-sunken: #0d0d10;
+  --color-surface-hover: #232327;
+  --color-overlay: rgba(0, 0, 0, 0.7);
 
-  --color-bg: var(--navy-50);
-  --color-surface: #ffffff;
-  --color-surface-raised: #ffffff;
-  --color-surface-sunken: #e3ebf4;
-  --color-surface-hover: #e9f0f7;
-  --color-overlay: rgba(14, 42, 71, 0.45);
+  --color-border: rgba(255, 255, 255, 0.08);
+  --color-border-strong: rgba(255, 255, 255, 0.16);
+  --color-divider: rgba(255, 255, 255, 0.07);
 
-  --color-border: #d3deea;
-  --color-border-strong: #b6c6d8;
-  --color-divider: #dce5ef;
+  --color-text: var(--zinc-50);
+  --color-text-muted: #b4b4bd;
+  --color-text-subtle: #8f8f99;
+  --color-text-disabled: #5f5f68;
+  --color-text-inverse: var(--zinc-950);
 
-  --color-text: var(--navy-850);
-  --color-text-muted: #3e5875;
-  --color-text-subtle: #5f7893;
-  --color-text-disabled: #93a6bb;
-  --color-text-inverse: #ffffff;
+  --color-primary: var(--indigo-400);
+  --color-primary-hover: var(--indigo-300);
+  --color-primary-active: var(--indigo-200);
+  --color-on-primary: var(--indigo-950);
+  --color-primary-soft: rgba(129, 140, 248, 0.15);
+  --color-primary-soft-hover: rgba(129, 140, 248, 0.24);
+  --color-primary-soft-text: var(--indigo-300);
+  --color-focus-ring: rgba(129, 140, 248, 0.5);
 
-  --color-primary: var(--navy-850);
-  --color-primary-hover: #17375c;
-  --color-primary-active: var(--navy-900);
-  --color-on-primary: #ffffff;
-  --color-primary-soft: #e2eaf4;
-  --color-primary-soft-hover: #d3dfec;
-  --color-primary-soft-text: var(--navy-850);
-  --color-focus-ring: rgba(217, 138, 11, 0.55);
+  --color-signal: var(--rose-400);
+  --color-signal-soft: rgba(251, 113, 133, 0.14);
+  --color-signal-text: var(--rose-300);
+  --color-on-signal: #1f0509;
+  --color-brand: var(--indigo-600);
 
-  --color-signal: var(--amber-500);
-  --color-signal-soft: var(--amber-50);
-  --color-signal-text: #8a5a00;
-  --color-on-signal: #1b1302;
-  --color-brand: var(--navy-850);
+  --color-ai: var(--sky-400);
+  --color-ai-soft: rgba(56, 189, 248, 0.14);
+  --color-ai-text: var(--sky-300);
+  --color-accent: var(--sky-400);
+  --color-accent-soft: rgba(56, 189, 248, 0.14);
+  --color-accent-text: var(--sky-300);
 
-  --color-accent: var(--sky-600);
-  --color-accent-soft: #e3eefa;
-  --color-accent-text: #1a5ca3;
+  --color-success: var(--indigo-400);
+  --color-success-soft: rgba(129, 140, 248, 0.15);
+  --color-success-text: var(--indigo-300);
+  --color-warning: var(--amber-400);
+  --color-warning-soft: rgba(251, 191, 36, 0.15);
+  --color-warning-text: #fcd34d;
+  --color-danger: var(--rose-400);
+  --color-danger-hover: var(--rose-300);
+  --color-danger-soft: rgba(251, 113, 133, 0.15);
+  --color-danger-text: var(--rose-300);
+  --color-info: var(--sky-400);
+  --color-info-soft: rgba(56, 189, 248, 0.14);
+  --color-info-text: var(--sky-300);
 
-  --color-success: #1e7f52;
-  --color-success-soft: #e4f4ec;
-  --color-success-text: #17643f;
-  --color-warning: #b4530f;
-  --color-warning-soft: #fdeee2;
-  --color-warning-text: #8c3e08;
-  --color-danger: #c03535;
-  --color-danger-hover: var(--red-700);
-  --color-danger-soft: #fbe9e9;
-  --color-danger-text: var(--red-700);
-  --color-info: var(--sky-600);
-  --color-info-soft: #e3eefa;
-  --color-info-text: #1a5ca3;
+  --color-priority-normal-soft: rgba(143, 143, 153, 0.14);
+  --color-live: var(--sky-400);
 
-  --color-priority-normal-soft: #e3ebf4;
-  --color-live: #1e7f52;
+  --chart-1: var(--indigo-400);
+  --chart-2: var(--sky-400);
+  --chart-3: #a78bfa;
+  --chart-4: var(--amber-400);
+  --chart-5: #f472b6;
+  --chart-6: #a1a1aa;
+  --chart-grid: rgba(255, 255, 255, 0.07);
+  --chart-axis: #8f8f99;
+  --chart-reference: var(--zinc-200);
+  --chart-peak: rgba(251, 113, 133, 0.14);
 
-  --chart-1: var(--sky-600);
-  --chart-2: #e39a14;
-  --chart-3: #1e7f52;
-  --chart-4: #7a4fd6;
-  --chart-5: #d2446b;
-  --chart-6: #148a8a;
-  --chart-grid: #dce5ef;
-  --chart-axis: #5f7893;
-  --chart-reference: var(--navy-700);
-  --chart-peak: rgba(192, 53, 53, 0.08);
-
-  --shadow-xs: 0 1px 2px rgba(14, 42, 71, 0.06);
-  --shadow-sm: 0 1px 3px rgba(14, 42, 71, 0.09), 0 1px 2px rgba(14, 42, 71, 0.05);
-  --shadow-md: 0 8px 18px -6px rgba(14, 42, 71, 0.16), 0 2px 4px -2px rgba(14, 42, 71, 0.06);
-  --shadow-lg: 0 24px 44px -14px rgba(14, 42, 71, 0.26), 0 4px 8px -4px rgba(14, 42, 71, 0.08);
-  --shadow-glow: 0 0 0 1px rgba(217, 138, 11, 0.35), 0 10px 26px -10px rgba(217, 138, 11, 0.4);
+  --shadow-xs: 0 1px 2px rgba(0, 0, 0, 0.4);
+  --shadow-sm: 0 1px 3px rgba(0, 0, 0, 0.45);
+  --shadow-md: 0 10px 24px -8px rgba(0, 0, 0, 0.6);
+  --shadow-lg: 0 28px 56px -16px rgba(0, 0, 0, 0.7);
+  --shadow-glow: 0 0 0 1px rgba(129, 140, 248, 0.35), 0 12px 28px -10px rgba(129, 140, 248, 0.4);
 }
 
 @media (prefers-reduced-motion: reduce) {

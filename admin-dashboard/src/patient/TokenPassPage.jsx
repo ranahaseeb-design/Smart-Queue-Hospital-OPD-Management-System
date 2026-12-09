@@ -9,6 +9,9 @@ import { AREAS, estimateSource } from './geo.js';
 import { explainLines } from './explain.js';
 import { chimeEnabled, playChime, setChimeEnabled } from './chime.js';
 import TokenFlap from '@staff/components/TokenFlap.jsx';
+import { motion, useReducedMotion } from 'framer-motion';
+import { QRCodeSVG } from 'qrcode.react';
+import ProgressRing from '../components/ProgressRing.jsx';
 
 const POLL_MS = 4000;
 const ACTIVE = ['WAITING', 'CALLED', 'IN_SERVICE'];
@@ -169,6 +172,7 @@ function CompareAndSwitch({ token, onSwitched }) {
 export default function TokenPassPage() {
   const { id } = useParams();
   const navigate = useNavigate();
+  const reduce = useReducedMotion();
   const tokenId = Number(id);
   const { live, onLive, watchRoom } = usePatient();
   const [token, setToken] = useState(null);
@@ -253,9 +257,10 @@ export default function TokenPassPage() {
   const steps = journeySteps(token);
   // Share of the queue already passed since the pass was opened (next in line ≈ almost full).
   const total = (startAhead.current ?? token.patientsAhead ?? 0) + 1;
-  const progress = token.status === 'WAITING'
-    ? Math.max(6, Math.round(((total - (token.patientsAhead ?? 0)) / total) * 100))
-    : 100;
+  // Ring: the share of the queue still in front of the patient (full when the pass opened).
+  const progressLeft = token.status === 'WAITING' ? ((token.patientsAhead ?? 0) + 1) / total : 0;
+  // QR on the pass: opens this live pass on another phone (staff can scan it at the desk).
+  const passUrl = typeof window !== 'undefined' ? `${window.location.origin}/token/${token.id}` : `/token/${token.id}`;
 
   return (
     <div className="pt-pass-wrap">
@@ -271,7 +276,13 @@ export default function TokenPassPage() {
         </div>
       </div>
 
-      <article className={`pt-pass pt-pass--${banner.tone}${flash ? ' is-flash' : ''}`} aria-labelledby="pt-pass-number">
+      <motion.article
+        className={`pt-pass pt-pass--${banner.tone}${flash ? ' is-flash' : ''}`}
+        aria-labelledby="pt-pass-number"
+        initial={reduce ? false : { y: -36, opacity: 0, clipPath: 'inset(0 0 100% 0 round 20px)' }}
+        animate={{ y: 0, opacity: 1, clipPath: 'inset(0 0 0% 0 round 20px)' }}
+        transition={{ type: 'spring', stiffness: 160, damping: 22 }}
+      >
         <header className="pt-pass-top">
           <div>
             <span className="pt-eyebrow">Smart OPD · Live token pass</span>
@@ -280,7 +291,7 @@ export default function TokenPassPage() {
           <span className={`pt-badge pt-badge--${tag.tone}`}>{tag.label}</span>
         </header>
 
-        <p id="pt-pass-number" className="pt-pass-number"><TokenFlap value={token.displayNumber} label={`Token ${token.displayNumber}`} /></p>
+        <p id="pt-pass-number" className="pt-pass-number"><TokenFlap value={token.displayNumber} serving={token.status === 'CALLED' || token.status === 'IN_SERVICE'} label={`Token ${token.displayNumber}`} /></p>
         <p className="pt-pass-where">
           {token.servicePoint?.name} · {token.doctor?.fullName || token.queueType}
         </p>
@@ -295,10 +306,15 @@ export default function TokenPassPage() {
         {token.status === 'WAITING' && (
           <>
             <div className="pt-pass-metrics">
-              <div>
-                <span className="pt-eyebrow">Patients ahead of you</span>
-                <p className="pt-metric">{token.patientsAhead}</p>
-              </div>
+              <ProgressRing
+                value={progressLeft}
+                size={112}
+                stroke={9}
+                label={`${token.patientsAhead} patients ahead of you`}
+              >
+                <strong>{token.patientsAhead}</strong>
+                <small>ahead</small>
+              </ProgressRing>
               <div>
                 <span className="pt-eyebrow">Live AI predicted wait</span>
                 <p className="pt-metric">
@@ -307,9 +323,6 @@ export default function TokenPassPage() {
                 </p>
                 <span className={`pt-badge ${source.ai ? 'pt-badge--green' : 'pt-badge--slate'}`}>{source.label}</span>
               </div>
-            </div>
-            <div className="pt-progress" role="progressbar" aria-valuemin={0} aria-valuemax={100} aria-valuenow={progress} aria-label="Queue progress">
-              <span style={{ width: `${progress}%` }} />
             </div>
             {token.nowServing && <p className="pt-muted pt-small">Now serving in this room: {token.nowServing.displayNumber}</p>}
             <ExplainEstimate estimate={est} />
@@ -339,12 +352,20 @@ export default function TokenPassPage() {
           />
         )}
 
+        <div className="pt-pass-qr">
+          <QRCodeSVG value={passUrl} size={92} level="M" bgColor="transparent" fgColor="currentColor" title={`QR code for token ${token.displayNumber}`} />
+          <div>
+            <strong>Scan to follow this token</strong>
+            <span className="pt-muted pt-small">Opens this live pass on another phone, or show it at the desk.</span>
+          </div>
+        </div>
+
         {token.status === 'WAITING' && (
           <button type="button" className="pt-btn pt-btn--danger-ghost pt-btn--block" onClick={cancel} disabled={cancelling}>
             {cancelling ? 'Cancelling…' : 'Cancel token'}
           </button>
         )}
-      </article>
+      </motion.article>
       {error && <p className="pt-error" role="alert">{error}</p>}
     </div>
   );
