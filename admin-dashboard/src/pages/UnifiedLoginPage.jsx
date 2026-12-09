@@ -5,7 +5,6 @@
 // Styled only by tokens.css + portal.css (no section stylesheet is loaded on this page).
 import { useEffect, useId, useRef, useState } from 'react';
 import { Link, useLocation, useSearchParams } from 'react-router-dom';
-import TokenFlap from '@staff/components/TokenFlap.jsx';
 import { api, errorMessage } from '../api/client.js';
 import LoginPortalPicker, { PortalIcon } from '@staff/components/LoginPortalPicker.jsx';
 import ThemeToggle from '../components/ThemeToggle.jsx';
@@ -367,10 +366,6 @@ export default function UnifiedLoginPage() {
           </span>
           Smart OPD
         </Link>
-        <div className="portal-aside-board">
-          <span className="portal-aside-live"><span aria-hidden="true" /> Now serving, Room 1</span>
-          <TokenFlap value="OPD-014" className="portal-aside-flap" />
-        </div>
         <div className="portal-aside-copy">
           <h2>Every OPD queue, live, in one place.</h2>
           <p>Patients follow their token from home. Doctors call the next patient with one tap. Administrators see every branch as it happens.</p>
