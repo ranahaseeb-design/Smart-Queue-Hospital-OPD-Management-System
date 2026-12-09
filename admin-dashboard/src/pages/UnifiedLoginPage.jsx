@@ -4,7 +4,8 @@
 // reloads into the account's section: admin screens or doctor/staff screens.
 // Styled only by tokens.css + portal.css (no section stylesheet is loaded on this page).
 import { useEffect, useId, useRef, useState } from 'react';
-import { useLocation, useSearchParams } from 'react-router-dom';
+import { Link, useLocation, useSearchParams } from 'react-router-dom';
+import TokenFlap from '@staff/components/TokenFlap.jsx';
 import { api, errorMessage } from '../api/client.js';
 import LoginPortalPicker, { PortalIcon } from '@staff/components/LoginPortalPicker.jsx';
 import ThemeToggle from '../components/ThemeToggle.jsx';
@@ -358,7 +359,25 @@ export default function UnifiedLoginPage() {
   const back = () => setParams({}, { state: location.state });
 
   return (
-    <main className="portal-page">
+    <main className="portal-page portal-page--split">
+      <aside className="portal-aside" aria-label="About Smart OPD">
+        <Link to="/welcome" className="portal-aside-brand">
+          <span className="portal-aside-mark" aria-hidden="true">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.6" strokeLinecap="round"><path d="M12 6v12M6 12h12" /></svg>
+          </span>
+          Smart OPD
+        </Link>
+        <div className="portal-aside-board">
+          <span className="portal-aside-live"><span aria-hidden="true" /> Now serving, Room 1</span>
+          <TokenFlap value="OPD-014" className="portal-aside-flap" />
+        </div>
+        <div className="portal-aside-copy">
+          <h2>Every OPD queue, live, in one place.</h2>
+          <p>Patients follow their token from home. Doctors call the next patient with one tap. Administrators see every branch as it happens.</p>
+        </div>
+        <Link to="/welcome" className="portal-aside-back">About Smart OPD</Link>
+      </aside>
+      <div className="portal-main">
       <ThemeToggle className="portal-theme" />
       <div className={`portal-shell${selected ? ' portal-shell--form' : ''}`}>
         <header className="portal-header">
@@ -370,8 +389,8 @@ export default function UnifiedLoginPage() {
           <h1 className="portal-app-name">Smart OPD</h1>
           {!selected && (
             <>
-              <p className="portal-welcome">Welcome back!</p>
-              <p className="portal-lead">Select your login type to continue</p>
+              <p className="portal-welcome">Sign in</p>
+              <p className="portal-lead">Choose how you use Smart OPD</p>
             </>
           )}
         </header>
@@ -386,6 +405,7 @@ export default function UnifiedLoginPage() {
           Your role is verified when you sign in.
         </p>
         <DemoToolsSwitch />
+      </div>
       </div>
     </main>
   );

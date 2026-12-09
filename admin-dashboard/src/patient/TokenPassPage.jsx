@@ -8,6 +8,7 @@ import { errorText, papi } from './patientApi.js';
 import { AREAS, estimateSource } from './geo.js';
 import { explainLines } from './explain.js';
 import { chimeEnabled, playChime, setChimeEnabled } from './chime.js';
+import TokenFlap from '@staff/components/TokenFlap.jsx';
 
 const POLL_MS = 4000;
 const ACTIVE = ['WAITING', 'CALLED', 'IN_SERVICE'];
@@ -279,7 +280,7 @@ export default function TokenPassPage() {
           <span className={`pt-badge pt-badge--${tag.tone}`}>{tag.label}</span>
         </header>
 
-        <p id="pt-pass-number" className="pt-pass-number">{token.displayNumber}</p>
+        <p id="pt-pass-number" className="pt-pass-number"><TokenFlap value={token.displayNumber} label={`Token ${token.displayNumber}`} /></p>
         <p className="pt-pass-where">
           {token.servicePoint?.name} · {token.doctor?.fullName || token.queueType}
         </p>

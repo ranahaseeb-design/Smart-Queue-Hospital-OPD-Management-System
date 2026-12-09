@@ -11,6 +11,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { API_URL } from '../api/client.js';
 import { playChime } from '../patient/chime.js';
+import TokenFlap from '@staff/components/TokenFlap.jsx';
 import './display.css';
 
 const REFRESH_MS = 3000;
@@ -217,7 +218,9 @@ function NowServing({ serving, flash, compact = false }) {
   return (
     <div className={`dp-now${compact ? ' dp-now--compact' : ''}${flash ? ' is-flash' : ''}`}>
       <span className="dp-now-label">Now serving</span>
-      <span className="dp-now-number">{serving ? serving.displayNumber : '—'}</span>
+      <span className="dp-now-number">
+        {serving ? <TokenFlap value={serving.displayNumber} label={`Now serving ${serving.displayNumber}`} /> : <TokenFlap value="___" ghost quiet label="No one is being served" />}
+      </span>
       {serving && !compact && <span className="dp-now-state">{serving.status === 'IN_SERVICE' ? 'In consultation' : 'Please come in'}</span>}
     </div>
   );

@@ -22,6 +22,7 @@ const AdminSection = lazy(() => import('./sections/AdminSection.jsx'));
 const StaffSection = lazy(() => import('./sections/StaffSection.jsx'));
 const PatientSection = lazy(() => import('./patient/PatientSection.jsx'));
 const DisplayBoard = lazy(() => import('./display/DisplayBoard.jsx'));
+const LandingPage = lazy(() => import('./landing/LandingPage.jsx'));
 
 // Lets shared staff screens know they run inside the combined dashboard (e.g. to link /display).
 if (typeof window !== 'undefined') window.__SMARTOPD_UNIFIED__ = true;
@@ -67,8 +68,10 @@ export default function RootApp() {
     }
   }, [onLogin]);
 
-  // The public board (/display) uses no session, so it never reacts to sign-ins in other tabs.
-  const kind = onLogin || location.pathname === '/display' ? null : activeSession();
+  // Public pages (the board and the product page) use no session, so they never react to sign-ins
+  // in other tabs.
+  const isPublic = location.pathname === '/display' || location.pathname === '/welcome';
+  const kind = onLogin || isPublic ? null : activeSession();
 
   // Another tab changed THIS tab's role session (signed in as another doctor, signed out, token
   // refreshed): reload, so this tab never sends one account's token from another account's screen.
@@ -103,6 +106,16 @@ export default function RootApp() {
     return (
       <Suspense fallback={<SectionLoading />}>
         <DisplayBoard />
+      </Suspense>
+    );
+  }
+
+  // Product page: /welcome always, and / for a visitor who is not signed in.
+  if (location.pathname === '/welcome' || (location.pathname === '/' && !sectionForKind(kind))) {
+    loadedSection.current = 'landing';
+    return (
+      <Suspense fallback={<SectionLoading />}>
+        <LandingPage />
       </Suspense>
     );
   }

@@ -3,6 +3,7 @@
 // tactile action bar (>= 56 px targets): Call next, Start service, Skip (absent), Recall, Transfer,
 // Issue linked token, Complete consultation. Disabled buttons say why (FR-12, NFR-03).
 import Icon from './Icon.jsx';
+import TokenFlap from './TokenFlap.jsx';
 import PaceGauge from './PaceGauge.jsx';
 import PriorityBadge from './PriorityBadge.jsx';
 import { formatClock, priorityTone, queueBadge } from '../utils/format.js';
@@ -181,8 +182,8 @@ export default function NowServingCard({
       ) : (
         <div className="stage-body">
           <div className="stage-token-row">
-            <div className="serving-token stage-token" aria-label={`Token ${dn}`}>
-              {dn}
+            <div className="serving-token stage-token">
+              <TokenFlap value={dn} label={`Token ${dn}`} />
             </div>
             <div className="serving-meta">
               <PriorityBadge
