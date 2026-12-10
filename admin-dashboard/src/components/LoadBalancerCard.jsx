@@ -3,6 +3,9 @@
 // from branches at >= 75 % load. Hospital admins see all redirects; a branch admin sees the
 // incoming / outgoing redirects of their own branch (GET /admin/load-balancer).
 import { useCallback } from 'react';
+import { AnimatePresence, motion, useReducedMotion } from 'framer-motion';
+import { BrainCircuit } from 'lucide-react';
+import { SPRING, reveal, useChangePulse } from '@staff/utils/motion.js';
 import { useResource } from '../hooks/useResource.js';
 import { useLiveRefresh } from '../hooks/useLiveRefresh.js';
 import { Card } from './ui.jsx';
@@ -17,7 +20,21 @@ function minutes(m) {
   return m === null || m === undefined ? '—' : `${Math.round(m)} min`;
 }
 
+/** The branch to highlight: where redirects point, else the shortest predicted wait right now. */
+export function recommendedBranchId(branches, recs) {
+  if (recs?.length) return recs[0].toBranchId;
+  const open = (branches || []).filter((b) => b.bestWaitMinutes !== null && b.bestWaitMinutes !== undefined);
+  if (open.length < 2) return null;
+  return [...open].sort((a, b) => a.bestWaitMinutes - b.bestWaitMinutes || a.loadPercent - b.loadPercent)[0].branchId;
+}
+
+function LoadValue({ value }) {
+  const pulse = useChangePulse(value);
+  return <span className={`lb-load-value${pulse ? ' is-pulse' : ''}`}>{value}%</span>;
+}
+
 export default function LoadBalancerCard() {
+  const reduce = useReducedMotion();
   const lb = useResource('/admin/load-balancer');
   const { reload } = lb;
   const refresh = useCallback(() => reload({ silent: true }), [reload]);
@@ -28,6 +45,7 @@ export default function LoadBalancerCard() {
   const recs = data?.recommendations || [];
   const km = (a, b) => (data?.distances || []).find((d) => (d.fromBranchId === a && d.toBranchId === b) || (d.fromBranchId === b && d.toBranchId === a))?.km;
   const scoped = data?.scopeBranchId ?? null;
+  const bestId = recommendedBranchId(branches, recs);
 
   return (
     <Card
@@ -40,17 +58,24 @@ export default function LoadBalancerCard() {
         <>
           <div className="lb-grid">
             {branches.map((b) => (
-              <div key={b.branchId} className={`lb-branch lb-${loadTone(b.loadPercent)}${scoped === b.branchId ? ' is-own' : ''}`}>
+              <div key={b.branchId} className={`lb-branch lb-${loadTone(b.loadPercent)}${scoped === b.branchId ? ' is-own' : ''}${bestId === b.branchId ? ' is-best' : ''}`}>
                 <div className="lb-head">
                   <strong>{b.name}</strong>
                   {scoped === b.branchId && <span className="badge badge-neutral">Your branch</span>}
+                  {bestId === b.branchId && (
+                    <span className="lb-best"><BrainCircuit size={12} aria-hidden="true" /> {recs.length ? 'Redirect here' : 'Fastest now'}</span>
+                  )}
                 </div>
                 <div className="lb-load" aria-label={`${b.name} load ${b.loadPercent} percent`}>
-                  <span className="lb-load-value">{b.loadPercent}%</span>
+                  <LoadValue value={b.loadPercent} />
                   <span className="muted small">load</span>
                 </div>
                 <div className="lb-bar" role="meter" aria-valuemin={0} aria-valuemax={100} aria-valuenow={Math.min(100, b.loadPercent)} aria-label="Load">
-                  <span style={{ width: `${Math.min(100, b.loadPercent)}%` }} />
+                  <motion.span
+                    initial={false}
+                    animate={{ scaleX: Math.max(0.02, Math.min(100, b.loadPercent) / 100) }}
+                    transition={reduce ? { duration: 0 } : SPRING}
+                  />
                 </div>
                 <dl className="lb-facts">
                   <div><dt>Waiting</dt><dd>{b.waiting}</dd></div>
@@ -73,8 +98,9 @@ export default function LoadBalancerCard() {
               <p className="muted small">No branch is above {data.redirectThresholdPercent}% load — no redirects needed right now.</p>
             ) : (
               <ul>
+                <AnimatePresence initial={false}>
                 {recs.map((r) => (
-                  <li key={`${r.fromBranchId}-${r.toBranchId}`} className="lb-rec">
+                  <motion.li key={`${r.fromBranchId}-${r.toBranchId}`} className="lb-rec" layout={!reduce} {...reveal(reduce)}>
                     {r.direction && <span className={`badge ${r.direction === 'OUTGOING' ? 'badge-warning' : 'badge-success'}`}>{r.direction === 'OUTGOING' ? 'Outgoing' : 'Incoming'}</span>}
                     <span className="lb-rec-route"><strong>{r.fromBranchName}</strong> ({r.fromLoadPercent}%) → <strong>{r.toBranchName}</strong> ({r.toLoadPercent}%)</span>
                     <span className="lb-rec-pills">
@@ -82,8 +108,9 @@ export default function LoadBalancerCard() {
                       {r.waitSavedMinutes !== null && <span className="lb-pill lb-pill-good">Save ~{r.waitSavedMinutes} min</span>}
                     </span>
                     <span className="muted small">{r.message}</span>
-                  </li>
+                  </motion.li>
                 ))}
+                </AnimatePresence>
               </ul>
             )}
           </div>

@@ -185,3 +185,11 @@ body { margin: 0; background: #09090b; font-family: var(--font-sans); color: #ff
 .dp-ticker-static { display: flex; flex-wrap: wrap; padding: 0.4rem 1rem; }
 @keyframes dp-ticker { from { transform: translateX(0); } to { transform: translateX(-50%); } }
 @media (prefers-reduced-motion: reduce) { .dp-ticker-track { animation: none; } }
+
+/* Subtle live indicator next to the clock (red "Reconnecting" when the feed drops). */
+.dp-live { display: inline-flex; align-items: center; gap: 0.5rem; padding: 0.35rem 0.8rem; border-radius: 999px; background: rgba(255, 255, 255, 0.06); color: #d4d4d8; font-weight: 600; font-size: 0.95rem; }
+.dp-live-dot { width: 0.55rem; height: 0.55rem; border-radius: 50%; background: #38bdf8; box-shadow: 0 0 0 4px rgba(56, 189, 248, 0.18); animation: dp-breathe 2.4s ease-in-out infinite; }
+.dp-live.is-off { color: #fda4af; }
+.dp-live.is-off .dp-live-dot { background: #fb7185; box-shadow: 0 0 0 4px rgba(251, 113, 133, 0.18); }
+@keyframes dp-breathe { 50% { opacity: 0.4; } }
+@media (prefers-reduced-motion: reduce) { .dp-live-dot { animation: none; } }

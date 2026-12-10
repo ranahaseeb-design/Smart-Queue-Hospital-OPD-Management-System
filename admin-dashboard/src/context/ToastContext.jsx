@@ -1,4 +1,5 @@
 // Lightweight toast notifications for success / error / warning feedback.
+import { AnimatePresence, motion } from 'framer-motion';
 import { createContext, useCallback, useContext, useMemo, useRef, useState } from 'react';
 import { errorMessage } from '../api/client.js';
 import Icon from '../components/Icon.jsx';
@@ -34,8 +35,18 @@ export function ToastProvider({ children }) {
     <ToastContext.Provider value={toast}>
       {children}
       <div className="toast-stack" role="region" aria-label="Notifications" aria-live="polite">
+        <AnimatePresence initial={false}>
         {toasts.map((t) => (
-          <div key={t.id} className={`toast toast-${t.type}`} role={t.type === 'error' ? 'alert' : 'status'}>
+          <motion.div
+            key={t.id}
+            layout
+            className={`toast toast-${t.type}`}
+            role={t.type === 'error' ? 'alert' : 'status'}
+            initial={{ opacity: 0, x: 24 }}
+            animate={{ opacity: 1, x: 0 }}
+            exit={{ opacity: 0, x: 24, transition: { duration: 0.16 } }}
+            transition={{ type: 'spring', stiffness: 420, damping: 34 }}
+          >
             <span className="toast-icon" aria-hidden="true"><Icon name={ICONS[t.type]} size={18} /></span>
             <div className="toast-body">
               {t.title && <strong className="toast-title">{t.title}</strong>}
@@ -44,8 +55,9 @@ export function ToastProvider({ children }) {
             <button type="button" className="btn btn-ghost btn-icon btn-sm toast-close" aria-label="Dismiss notification" onClick={() => dismiss(t.id)}>
               <Icon name="close" size={16} />
             </button>
-          </div>
+          </motion.div>
         ))}
+        </AnimatePresence>
       </div>
     </ToastContext.Provider>
   );

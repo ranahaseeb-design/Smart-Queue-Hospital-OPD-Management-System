@@ -3,6 +3,7 @@
 // crimson > 85 %). Rows expand to list the department's doctors (`departments[].doctors` of
 // GET /admin/dashboard). Older backends without `doctors` get an honest "not available" note.
 import { Fragment, useState } from 'react';
+import LiveToken from '@staff/components/LiveToken.jsx';
 import Icon from './Icon.jsx';
 import { Badge, CongestionBadge, EmptyState } from './ui.jsx';
 import { BAND_LABEL, utilisationBand } from '../utils/overview.js';
@@ -63,7 +64,7 @@ function DoctorList({ doctors, id }) {
                 <td><strong>{d.fullName || '—'}</strong></td>
                 <td>{d.servicePointName || '—'}</td>
                 <td className="align-right">{fmtNum(d.waiting)}</td>
-                <td>{serving ? <span className="token-pill">{serving}</span> : <span className="muted">Idle</span>}</td>
+                <td><LiveToken value={serving} idle={<span className="muted">Idle</span>} /></td>
                 <td className="align-right">{d.avgConsultMinutes === null || d.avgConsultMinutes === undefined ? '—' : `${fmtNum(d.avgConsultMinutes, 1)} min`}</td>
                 <td className="align-right">{fmtMinutes(d.estimatedWaitMinutes)}</td>
                 <td>{d.acceptingNow ? <Badge tone="success" dot>Accepting</Badge> : <Badge tone="neutral" dot>Not accepting</Badge>}</td>

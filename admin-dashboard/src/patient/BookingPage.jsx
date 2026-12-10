@@ -8,6 +8,8 @@ import { usePatient } from './PatientContext.jsx';
 import { errorText, papi } from './patientApi.js';
 import { AREAS, CONGESTION_RULE, estimateSource, haversineKm, isCongested, pickRecommendation } from './geo.js';
 import { unavailableText } from './explain.js';
+import { AnimatePresence, motion, useReducedMotion } from 'framer-motion';
+import { SPRING, reveal } from '@staff/utils/motion.js';
 
 const REFRESH_MS = 10000;
 
@@ -123,6 +125,13 @@ export default function BookingPage() {
         .sort((x, y) => (x.distanceKm ?? 1e9) - (y.distanceKm ?? 1e9)),
     [branches, byBranch, area],
   );
+  // Fastest branch right now (shortest predicted wait among doctors accepting), highlighted on its card.
+  const fastestId = useMemo(() => {
+    const open = branchCards.filter((c) => c.best && c.best.estimatedWaitMinutes != null);
+    if (open.length < 2) return null;
+    return [...open].sort((a, b) => a.best.estimatedWaitMinutes - b.best.estimatedWaitMinutes || (a.distanceKm ?? 1e9) - (b.distanceKm ?? 1e9))[0].branch.id;
+  }, [branchCards]);
+  const reduce = useReducedMotion();
 
   // Default branch = nearest offering the specialty; default doctor = shortest wait there.
   useEffect(() => {
@@ -293,7 +302,7 @@ export default function BookingPage() {
                     type="button"
                     role="radio"
                     aria-checked={selection.branchId === c.branch.id}
-                    className={`pt-branch${selection.branchId === c.branch.id ? ' is-on' : ''}`}
+                    className={`pt-branch${selection.branchId === c.branch.id ? ' is-on' : ''}${fastestId === c.branch.id ? ' is-fastest' : ''}`}
                     onClick={() => update({ branchId: c.branch.id, doctorId: null })}
                   >
                     <span className="pt-branch-name">{c.branch.name}</span>
@@ -305,6 +314,17 @@ export default function BookingPage() {
                       {c.waiting} waiting · {c.accepting} doctor{c.accepting === 1 ? '' : 's'} on duty
                       {c.loadPercent != null ? ` · ${c.loadPercent}% load` : ''}
                     </span>
+                    {c.loadPercent != null && (
+                      <span className="pt-load" aria-hidden="true">
+                        <motion.span
+                          className={c.busy ? 'is-busy' : ''}
+                          initial={false}
+                          animate={{ scaleX: Math.max(0.02, Math.min(100, c.loadPercent) / 100) }}
+                          transition={reduce ? { duration: 0 } : SPRING}
+                        />
+                      </span>
+                    )}
+                    {fastestId === c.branch.id && <span className="pt-fastest">Fastest now</span>}
                   </button>
                 ))}
               </div>
@@ -316,7 +336,7 @@ export default function BookingPage() {
             {doctors.length === 0 ? (
               <p className="pt-muted">Choose a branch to see its doctors.</p>
             ) : (
-              <div className="pt-doctor-list" role="radiogroup" aria-label="Doctor">
+              <motion.div key={`docs-${selection.branchId}-${selection.specialty}`} className="pt-doctor-list" role="radiogroup" aria-label="Doctor" {...reveal(reduce)}>
                 {doctors.map((d) => (
                   <button
                     key={d.id}
@@ -338,7 +358,7 @@ export default function BookingPage() {
                     {d.acceptingNow && <span className="pt-doctor-wait">~{waitLabel(d.estimatedWaitMinutes)}</span>}
                   </button>
                 ))}
-              </div>
+              </motion.div>
             )}
           </section>
         </div>
@@ -386,8 +406,9 @@ export default function BookingPage() {
             )}
           </section>
 
+          <AnimatePresence initial={false}>
           {congested && rec.state === 'ready' && rec.best && (
-            <section className="pt-card pt-rec" aria-live="polite">
+            <motion.section key={`rec-${rec.best.doctorId}`} className="pt-card pt-rec" aria-live="polite" {...reveal(reduce)}>
               <span className="pt-eyebrow pt-eyebrow--amber">
                 {rec.best.sameBranch ? 'Busy here — a faster doctor is free in this branch' : 'Busy here — faster branch nearby'}
               </span>
@@ -430,8 +451,9 @@ export default function BookingPage() {
                   </button>
                 </div>
               )}
-            </section>
+            </motion.section>
           )}
+          </AnimatePresence>
           {congested && rec.state === 'ready' && !rec.best && (
             <section className="pt-card pt-rec pt-rec--none" role="status">
               <span className="pt-eyebrow pt-eyebrow--amber">Busy here</span>

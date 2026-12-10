@@ -1,4 +1,5 @@
 // Toast notifications for action success / failure feedback.
+import { AnimatePresence, motion } from 'framer-motion';
 import Icon from './Icon.jsx';
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';
 
@@ -48,8 +49,18 @@ export function ToastProvider({ children }) {
     <ToastContext.Provider value={api}>
       {children}
       <div className="toast-region" aria-live="polite" aria-relevant="additions">
+        <AnimatePresence initial={false}>
         {toasts.map((t) => (
-          <div key={t.id} className={`toast toast--${t.type}`} role={t.type === 'error' ? 'alert' : 'status'}>
+          <motion.div
+            key={t.id}
+            layout
+            className={`toast toast--${t.type}`}
+            role={t.type === 'error' ? 'alert' : 'status'}
+            initial={{ opacity: 0, y: 12 }}
+            animate={{ opacity: 1, y: 0 }}
+            exit={{ opacity: 0, y: 8, transition: { duration: 0.16 } }}
+            transition={{ type: 'spring', stiffness: 420, damping: 34 }}
+          >
             <span className="toast-icon" aria-hidden="true">
               <Icon name={t.type === 'success' ? 'checkCircle' : t.type === 'error' ? 'alert' : 'info'} />
             </span>
@@ -57,8 +68,9 @@ export function ToastProvider({ children }) {
             <button type="button" className="toast-close" onClick={() => dismiss(t.id)} aria-label="Dismiss message">
               <Icon name="x" />
             </button>
-          </div>
+          </motion.div>
         ))}
+        </AnimatePresence>
       </div>
     </ToastContext.Provider>
   );

@@ -4,6 +4,8 @@
 // /profile (FR-01).
 import { useState } from 'react';
 import { NavLink, Navigate, Route, Routes } from 'react-router-dom';
+import { motion, useReducedMotion } from 'framer-motion';
+import { GLIDE } from '@staff/utils/motion.js';
 import ThemeToggle from '../components/ThemeToggle.jsx';
 import { PatientProvider, usePatient } from './PatientContext.jsx';
 import { signOut } from './patientApi.js';
@@ -16,6 +18,21 @@ import ProfilePage from './ProfilePage.jsx';
 import DemoDrawer from './DemoDrawer.jsx';
 import { useDemoTools } from '@staff/utils/demoMode.js';
 import './patient.css';
+
+/** Patient nav link with the shared gliding pill (framer-motion layoutId). */
+function NavItem({ to, end, children, ...rest }) {
+  const reduce = useReducedMotion();
+  return (
+    <NavLink to={to} end={end} className={({ isActive }) => `pt-nav-link${isActive ? ' is-on' : ''}`} {...rest}>
+      {({ isActive }) => (
+        <>
+          {isActive && <motion.span layoutId="ptNavPill" className="pt-nav-pill" transition={reduce ? { duration: 0 } : GLIDE} aria-hidden="true" />}
+          {children}
+        </>
+      )}
+    </NavLink>
+  );
+}
 
 function Header({ onDemo }) {
   const { user, live, unread } = usePatient();
@@ -33,12 +50,12 @@ function Header({ onDemo }) {
         </div>
       </div>
       <nav className="pt-nav" aria-label="Patient portal">
-        <NavLink to="/" end className={({ isActive }) => `pt-nav-link${isActive ? ' is-on' : ''}`}>Get token</NavLink>
-        <NavLink to="/appointments" className={({ isActive }) => `pt-nav-link${isActive ? ' is-on' : ''}`}>Appointments</NavLink>
-        <NavLink to="/visits" className={({ isActive }) => `pt-nav-link${isActive ? ' is-on' : ''}`}>My visits</NavLink>
-        <NavLink to="/notifications" className={({ isActive }) => `pt-nav-link${isActive ? ' is-on' : ''}`} aria-label={unread ? `Notifications, ${unread} new` : 'Notifications'}>
+        <NavItem to="/" end>Get token</NavItem>
+        <NavItem to="/appointments">Appointments</NavItem>
+        <NavItem to="/visits">My visits</NavItem>
+        <NavItem to="/notifications" aria-label={unread ? `Notifications, ${unread} new` : 'Notifications'}>
           Notifications{unread > 0 && <span className="pt-nav-badge" aria-hidden="true">{unread > 99 ? '99+' : unread}</span>}
-        </NavLink>
+        </NavItem>
       </nav>
       <div className="pt-header-right">
         <span className={`pt-live${live ? ' is-on' : ''}`} title={live ? 'Live updates connected' : 'Reconnecting…'}>

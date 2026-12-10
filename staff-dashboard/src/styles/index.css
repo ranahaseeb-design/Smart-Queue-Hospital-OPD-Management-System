@@ -1958,7 +1958,7 @@ input[type='checkbox'] {
   border-radius: var(--radius-md);
   box-shadow: var(--shadow-lg);
   pointer-events: auto;
-  animation: slide-in var(--duration-slow) var(--ease-emphasized);
+  /* enter / exit animated by framer-motion (components/Toast.jsx) */
 }
 .toast--success {
   border-left-color: var(--color-success);
@@ -2638,3 +2638,7 @@ kbd {
     width: 170px;
   }
 }
+
+/* Queue tabs: the selected underline glides between tabs (framer-motion layoutId). */
+.tab.is-selected::after { display: none; }
+.tab-bar { position: absolute; left: var(--space-3); right: var(--space-3); bottom: 0; height: 3px; border-radius: var(--radius-full) var(--radius-full) 0 0; background: var(--color-primary); }

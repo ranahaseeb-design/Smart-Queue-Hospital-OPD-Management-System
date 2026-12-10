@@ -142,13 +142,17 @@ svg.icon { flex: none; display: inline-block; vertical-align: middle; }
 .nav-link .icon { color: var(--color-text-subtle); transition: color var(--duration-fast) var(--ease-standard); }
 .nav-link:hover { background: var(--color-surface-hover); color: var(--color-text); }
 .nav-link:hover .icon { color: var(--color-text-muted); }
+.nav-link { isolation: isolate; }
 .nav-link.active {
-  background: var(--color-primary-soft);
   color: var(--color-primary-soft-text);
   font-weight: var(--weight-semibold);
 }
+/* Gliding active pill (framer-motion layoutId) — moves between items instead of snapping. */
+.nav-pill { position: absolute; inset: 0; z-index: -1; border-radius: var(--radius-md); background: var(--color-primary-soft); }
+.nav-pill::before { content: ''; position: absolute; left: calc(var(--space-3) * -1); top: var(--space-2); bottom: var(--space-2); width: 3px; border-radius: 0 var(--radius-sm) var(--radius-sm) 0; background: var(--color-primary); }
 .nav-link.active .icon { color: var(--color-primary-soft-text); }
 .nav-link.active::before {
+  display: none;
   content: '';
   position: absolute;
   left: calc(var(--space-3) * -1);
@@ -783,7 +787,7 @@ input[type='checkbox'], input[type='radio'] {
   border-radius: var(--radius-md);
   box-shadow: var(--shadow-lg);
   pointer-events: auto;
-  animation: slide-up var(--duration-slow) var(--ease-emphasized);
+  /* enter / exit animated by framer-motion (context/ToastContext.jsx) */
 }
 .toast-icon { display: flex; padding-top: calc(var(--space-1) / 2); color: var(--color-info-text); }
 .toast-body { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: calc(var(--space-1) / 2); padding-top: calc(var(--space-1) / 2); }

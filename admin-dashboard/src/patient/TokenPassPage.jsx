@@ -12,6 +12,7 @@ import TokenFlap from '@staff/components/TokenFlap.jsx';
 import { motion, useReducedMotion } from 'framer-motion';
 import { QRCodeSVG } from 'qrcode.react';
 import ProgressRing from '../components/ProgressRing.jsx';
+import LiveToken from '@staff/components/LiveToken.jsx';
 
 const POLL_MS = 4000;
 const ACTIVE = ['WAITING', 'CALLED', 'IN_SERVICE'];
@@ -324,7 +325,7 @@ export default function TokenPassPage() {
                 <span className={`pt-badge ${source.ai ? 'pt-badge--green' : 'pt-badge--slate'}`}>{source.label}</span>
               </div>
             </div>
-            {token.nowServing && <p className="pt-muted pt-small">Now serving in this room: {token.nowServing.displayNumber}</p>}
+            {token.nowServing && <p className="pt-muted pt-small">Now serving in this room: <LiveToken value={token.nowServing.displayNumber} className="pt-now-token" /></p>}
             <ExplainEstimate estimate={est} />
           </>
         )}

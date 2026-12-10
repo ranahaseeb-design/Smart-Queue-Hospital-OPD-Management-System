@@ -431,16 +431,14 @@ function RoleSwitcher() {
           </button>
         ))}
       </div>
-      <AnimatePresence mode="wait">
-        <motion.div key={role} className="lp-role" id="lp-role-panel" role="tabpanel" aria-labelledby={`lp-tab-${role}`}
-          initial={reduce ? false : { opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: -6 }} transition={{ duration: 0.2 }}>
+      <motion.div key={role} className="lp-role" id="lp-role-panel" role="tabpanel" aria-labelledby={`lp-tab-${role}`}
+          initial={reduce ? false : { opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.2, ease: [0.2, 0, 0, 1] }}>
           <h3>{r.title}</h3>
           <ul>{r.points.map((p) => <li key={p}><CheckCircle2 size={18} aria-hidden="true" /> {p}</li>)}</ul>
           <Link className="lp-btn lp-btn--primary" to={role === 'patient' ? '/login?portal=patient' : role === 'admin' ? '/login?portal=hospital-admin' : `/login?portal=${role === 'doctor' ? 'doctor' : 'staff'}`}>
             Sign in as {r.tab.toLowerCase().replace(/s$/, '')} <ArrowRight size={16} aria-hidden="true" />
           </Link>
         </motion.div>
-      </AnimatePresence>
     </section>
   );
 }

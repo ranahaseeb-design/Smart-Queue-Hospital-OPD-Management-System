@@ -1,5 +1,7 @@
 // Left side of the staff console: the live queue with two tabs, "Waiting queue" and
 // "Skipped (recallable)", each with its count (WAI-ARIA tabs: arrow keys move between tabs).
+import { motion, useReducedMotion } from 'framer-motion';
+import { GLIDE } from '../utils/motion.js';
 import { useRef } from 'react';
 import SkippedList from './SkippedList.jsx';
 import WaitingList from './WaitingList.jsx';
@@ -22,6 +24,7 @@ export default function QueuePanel({
   onRecall,
   canOperate,
 }) {
+  const reduce = useReducedMotion();
   const tabRefs = useRef({});
   const counts = {
     waiting: Array.isArray(waiting) ? waiting.length : 0,
@@ -65,6 +68,7 @@ export default function QueuePanel({
               className={`tab${selected ? ' is-selected' : ''}`}
               onClick={() => onTabChange(t.id)}
             >
+              {selected && <motion.span layoutId="queueTabBar" className="tab-bar" transition={reduce ? { duration: 0 } : GLIDE} aria-hidden="true" />}
               <span>{t.label}</span>
               <span
                 className={`count-pill${t.id === 'skipped' ? ' count-pill--warning' : ''}`}

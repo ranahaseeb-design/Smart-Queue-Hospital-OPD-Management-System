@@ -195,6 +195,9 @@ export default function DisplayBoard() {
             <span aria-hidden="true">{sound ? '🔔' : '🔕'}</span> {sound ? 'Sound on' : 'Muted'}
           </button>
           <button type="button" className="dp-btn" onClick={fullscreen}>Full screen</button>
+          <span className={`dp-live${error ? ' is-off' : ''}`} role="status">
+            <span className="dp-live-dot" aria-hidden="true" /> {error ? 'Reconnecting' : 'Live'}
+          </span>
           <time className="dp-clock" dateTime={clock.toISOString()}>
             {clock.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', second: '2-digit' })}
           </time>

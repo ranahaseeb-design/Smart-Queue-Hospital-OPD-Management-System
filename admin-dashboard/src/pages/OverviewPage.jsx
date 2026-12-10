@@ -16,6 +16,7 @@ import AlertStrip from '../components/AlertStrip.jsx';
 import DepartmentMatrix from '../components/DepartmentMatrix.jsx';
 import LiveIndicator from '../components/LiveIndicator.jsx';
 import LiveKpiTile from '../components/LiveKpiTile.jsx';
+import LiveToken from '@staff/components/LiveToken.jsx';
 import LoadBalancerCard from '../components/LoadBalancerCard.jsx';
 import {
   Badge, Card, CongestionBadge, EmptyState, ErrorBanner, LastUpdated, Loading, PageHeader, PageSkeleton,
@@ -205,7 +206,7 @@ export default function OverviewPage() {
       searchValue: (r) => nowServingText(r.nowServing),
       render: (r) => {
         const t = nowServingText(r.nowServing);
-        return t ? <span className="token-pill">{t}</span> : <span className="muted">Idle</span>;
+        return <LiveToken value={t} idle={<span className="muted">Idle</span>} />;
       },
     },
   ];

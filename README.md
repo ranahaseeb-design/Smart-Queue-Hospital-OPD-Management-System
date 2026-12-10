@@ -166,6 +166,13 @@ changed digits (spring rotateX), a gliding highlight on the five sign-in roles w
 opening inline, the patient token pass sliding in like a printed boarding pass with a QR code and a
 countdown ring, staggered entrances on admin KPI tiles and TV room cards, and a scrolling
 announcement ticker on the TV board.
+Inside the portals: a live token badge pulses once when a room calls the next patient (admin
+overview, department matrix, token pass); branch load bars spring to new values and the
+recommended / fastest branch is highlighted (admin load balancer, patient booking); dependent
+controls reveal on the user's action (doctor list after choosing a branch, slot picker after
+choosing a doctor); active indicators glide between items (admin sidebar, patient menu, doctor
+queue tabs); toasts slide in and out. Shared presets live in `staff-dashboard/src/utils/motion.js`,
+and `MotionConfig reducedMotion="user"` makes every animation follow the OS reduce-motion setting.
 
 **Product page** (`/` when signed out, and `/welcome`): a "Live OPD Command Preview" demo with a
 *Simulate doctor calling next patient* button (clearly marked demo), the live rooms of Model Town,

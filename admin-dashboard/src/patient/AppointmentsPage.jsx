@@ -2,6 +2,8 @@
 // day (from 60 min before the slot) — check-in issues a normal OPD token and opens the live pass.
 import { useCallback, useEffect, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
+import { AnimatePresence, motion, useReducedMotion } from 'framer-motion';
+import { reveal } from '@staff/utils/motion.js';
 import { errorText, papi } from './patientApi.js';
 import { appointmentStatus, canCheckIn, dateKey, slotText, timeText } from './explain.js';
 
@@ -69,6 +71,7 @@ function SlotPicker({ doctorId, onPick, busy, actionLabel }) {
 }
 
 function BookForm({ onBooked }) {
+  const reduce = useReducedMotion();
   const [specialties, setSpecialties] = useState([]);
   const [branches, setBranches] = useState([]);
   const [specialty, setSpecialty] = useState('');
@@ -148,13 +151,18 @@ function BookForm({ onBooked }) {
           ))}
         </div>
       )}
-      {doctorId && <SlotPicker doctorId={doctorId} onPick={book} busy={busy} actionLabel="Book this slot" />}
+      {doctorId && (
+        <motion.div key={`slots-${doctorId}`} {...reveal(reduce)}>
+          <SlotPicker doctorId={doctorId} onPick={book} busy={busy} actionLabel="Book this slot" />
+        </motion.div>
+      )}
       {error && <p className="pt-error" role="alert">{error}</p>}
     </section>
   );
 }
 
 export default function AppointmentsPage() {
+  const reduce = useReducedMotion();
   const navigate = useNavigate();
   const [list, setList] = useState(null);
   const [error, setError] = useState(null);
@@ -238,16 +246,18 @@ export default function AppointmentsPage() {
               {a.tokenId && (
                 <button type="button" className="pt-btn pt-btn--ghost pt-btn--sm" onClick={() => navigate(`/token/${a.tokenId}`)}>View token</button>
               )}
+              <AnimatePresence initial={false}>
               {rescheduling === a.id && (
-                <div className="pt-list-extra">
+                <motion.div className="pt-list-extra" {...reveal(reduce)}>
                   <SlotPicker
                     doctorId={a.doctor?.id}
                     busy={busy === a.id}
                     actionLabel="Move to this slot"
                     onPick={(slot) => act(a.id, () => papi.rescheduleAppointment(a.id, slot), `Moved to ${slotText(slot)}.`).then(() => setRescheduling(null))}
                   />
-                </div>
+                </motion.div>
               )}
+              </AnimatePresence>
             </article>
           );
         })}

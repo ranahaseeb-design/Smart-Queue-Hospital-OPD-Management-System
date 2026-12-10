@@ -10,6 +10,8 @@ import { useScope } from '../context/ScopeContext.jsx';
 import { useRealtime } from '../context/RealtimeContext.jsx';
 import { ROLE_LABELS } from '../utils/roles.js';
 import DemoControls from './DemoControls.jsx';
+import { motion, useReducedMotion } from 'framer-motion';
+import { GLIDE } from '@staff/utils/motion.js';
 import { useDemoTools } from '@staff/utils/demoMode.js';
 
 const NAV = [
@@ -155,6 +157,7 @@ function UserMenu({ user, onSignOut }) {
 }
 
 export default function Layout() {
+  const reduceMotion = useReducedMotion();
   const { user, permissions, logout } = useAuth();
   const { status } = useRealtime();
   const [navOpen, setNavOpen] = useState(false);
@@ -199,8 +202,13 @@ export default function Layout() {
                 <span className="nav-group-label">{section.group}</span>
                 {items.map((item) => (
                   <NavLink key={item.to} to={item.to} className={({ isActive }) => `nav-link ${isActive ? 'active' : ''}`}>
-                    <Icon name={item.icon} />
-                    <span>{item.label}</span>
+                    {({ isActive }) => (
+                      <>
+                        {isActive && <motion.span layoutId="navActivePill" className="nav-pill" transition={reduceMotion ? { duration: 0 } : GLIDE} aria-hidden="true" />}
+                        <Icon name={item.icon} />
+                        <span>{item.label}</span>
+                      </>
+                    )}
                   </NavLink>
                 ))}
               </div>
