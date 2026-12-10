@@ -4,6 +4,7 @@
 //   notification the patient would get (clearly marked as a demo; nothing is sent).
 // - Live six-room grid and branch routing from the public waiting-room feed (GET /api/display).
 // - Role switcher with a shared highlight (layoutId "activePill").
+import AppLogo from '@staff/components/AppLogo.jsx';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { AnimatePresence, motion, useReducedMotion, useScroll, useSpring } from 'framer-motion';
@@ -69,9 +70,7 @@ function useBranchFeeds() {
 function Logo() {
   return (
     <span className="lp-logo">
-      <span className="lp-logo-mark" aria-hidden="true">
-        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.6" strokeLinecap="round"><path d="M12 6v12M6 12h12" /></svg>
-      </span>
+      <span className="lp-logo-mark" aria-hidden="true"><AppLogo /></span>
       Smart OPD
     </span>
   );

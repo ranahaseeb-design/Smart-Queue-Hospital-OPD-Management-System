@@ -2,6 +2,7 @@
 // Loaded on demand by RootApp with its own stylesheet. Routes: / (booking), /token/:id (pass),
 // /appointments (FR-10), /visits (history + feedback, FR-19/20), /notifications (FR-11) and
 // /profile (FR-01).
+import AppLogo from '@staff/components/AppLogo.jsx';
 import { useState } from 'react';
 import { NavLink, Navigate, Route, Routes } from 'react-router-dom';
 import { motion, useReducedMotion } from 'framer-motion';
@@ -39,11 +40,7 @@ function Header({ onDemo }) {
   return (
     <header className="pt-header">
       <div className="pt-brand">
-        <span className="pt-brand-mark" aria-hidden="true">
-          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="3" strokeLinecap="round">
-            <path d="M12 5v14M5 12h14" />
-          </svg>
-        </span>
+        <span className="pt-brand-mark" aria-hidden="true"><AppLogo /></span>
         <div>
           <strong>Smart OPD</strong>
           <span className="pt-muted pt-small">Patient Portal · Get Token</span>

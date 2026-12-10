@@ -172,7 +172,6 @@ body { margin: 0; background: #09090b; font-family: var(--font-sans); color: #ff
 /* Grid cells wrap the room cards for the staggered entrance. */
 .dp-cell { display: flex; min-width: 0; }
 .dp-cell > .dp-card { flex: 1; }
-.dp-mark { background: #4f46e5 !important; color: #fff !important; }
 
 /* ---- Bottom announcement ticker ---- */
 .dp-ticker { position: sticky; bottom: 0.75rem; z-index: 5; display: flex; align-items: stretch; gap: 0; border-radius: 1rem; box-shadow: 0 -12px 30px -6px #09090b, 0 0 0 0.75rem #09090b; background: #111113; border: 1px solid rgba(255, 255, 255, 0.09); overflow: hidden; }

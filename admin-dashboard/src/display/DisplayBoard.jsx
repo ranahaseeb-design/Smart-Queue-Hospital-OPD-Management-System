@@ -8,6 +8,7 @@
 // Token numbers only, never patient names. Public: a TV opens it without signing in (GET /display,
 // refreshed every 3 s: NFR-01). The FYP keeps physical display hardware out of scope; any screen
 // can show this page.
+import AppLogo from '@staff/components/AppLogo.jsx';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { API_URL } from '../api/client.js';
 import { playChime } from '../patient/chime.js';
@@ -163,7 +164,7 @@ export default function DisplayBoard() {
     <div className="dp">
       <header className="dp-head">
         <div className="dp-brand">
-          <span className="dp-mark" aria-hidden="true">+</span>
+          <span className="dp-mark" aria-hidden="true"><AppLogo /></span>
           <div>
             <h1>{board ? board.branch.name : 'Smart OPD'}</h1>
             <p>Waiting room · Please watch for your token number</p>

@@ -151,3 +151,21 @@ h1, h2, h3,
   .is-pulse { animation: none; outline: 2px solid var(--color-signal); outline-offset: 1px; }
 }
 .live-token { display: inline-block; font-family: var(--font-mono); font-variant-numeric: tabular-nums; border-radius: 6px; }
+
+/* ---- Logo (components/AppLogo.jsx): the image sits on a small white tile so its teal / blue
+   strokes read on light, dark and TV backgrounds alike. ---- */
+.brand-mark, .pt-brand-mark, .portal-aside-mark, .lp-logo-mark, .dp-mark, .portal-brand {
+  background: #ffffff !important;
+  border: 1px solid rgba(15, 23, 42, 0.08);
+  box-shadow: 0 1px 2px rgba(15, 23, 42, 0.08) !important;
+  color: inherit !important;
+  padding: 2px;
+  overflow: hidden;
+}
+.app-logo { display: block; width: 100%; height: 100%; object-fit: contain; user-select: none; }
+/* A little larger than the old cross, so the stethoscope and pointer stay readable. */
+.portal-aside-mark { width: 46px !important; height: 46px !important; border-radius: 12px; }
+.lp-logo-mark { width: 40px !important; height: 40px !important; border-radius: 11px; }
+.brand-mark { width: 40px !important; height: 40px !important; border-radius: 11px; }
+.pt-brand-mark { width: 42px !important; height: 42px !important; border-radius: 11px; }
+.dp-mark { padding: 4px !important; border-radius: 1rem; }

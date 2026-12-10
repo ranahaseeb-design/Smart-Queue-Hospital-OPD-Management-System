@@ -5,6 +5,7 @@
 // of another type before issuing a token (roles matrix, Section 3.2). After sign-in the page
 // reloads into the account's section: admin screens or doctor/staff screens.
 // Styled only by tokens.css + portal.css (no section stylesheet is loaded on this page).
+import AppLogo from '@staff/components/AppLogo.jsx';
 import { useEffect, useId, useRef, useState } from 'react';
 import { AnimatePresence, motion, useReducedMotion } from 'framer-motion';
 import { Activity, BrainCircuit, Building2, ChevronRight, ClipboardList, ShieldCheck, Stethoscope, Ticket, Users } from 'lucide-react';
@@ -390,9 +391,7 @@ function LoginAside() {
   return (
     <aside className="portal-aside" aria-label="Smart OPD system status">
       <span className="portal-aside-brand">
-        <span className="portal-aside-mark" aria-hidden="true">
-          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.6" strokeLinecap="round"><path d="M12 6v12M6 12h12" /></svg>
-        </span>
+        <span className="portal-aside-mark" aria-hidden="true"><AppLogo /></span>
         Smart OPD
       </span>
 

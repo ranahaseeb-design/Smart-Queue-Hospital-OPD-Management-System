@@ -1,6 +1,7 @@
 // Application shell: sidebar navigation + top bar (page title, branch filter, live status, theme,
 // user menu). Navigation entries the current role cannot use are hidden (Section 3.2, Table 3.2).
 // Under 960px the sidebar becomes an off-canvas drawer.
+import AppLogo from '@staff/components/AppLogo.jsx';
 import { useEffect, useRef, useState } from 'react';
 import { NavLink, Outlet, useLocation } from 'react-router-dom';
 import Icon from './Icon.jsx';
@@ -180,11 +181,7 @@ export default function Layout() {
       <a className="skip-link" href="#main">Skip to content</a>
       <aside className="sidebar" aria-label="Main navigation">
         <div className="brand">
-          <span className="brand-mark" aria-hidden="true">
-            <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" strokeWidth="3" strokeLinecap="round">
-              <path d="M12 5v14M5 12h14" />
-            </svg>
-          </span>
+          <span className="brand-mark" aria-hidden="true"><AppLogo /></span>
           <div className="brand-text">
             <strong>Smart OPD</strong>
             <span>Admin Dashboard</span>
