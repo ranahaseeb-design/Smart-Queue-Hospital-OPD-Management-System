@@ -2,7 +2,7 @@
 // spring so it depletes smoothly as patients ahead are served. Children sit in the middle.
 import { motion, useReducedMotion } from 'framer-motion';
 
-export default function ProgressRing({ value, size = 96, stroke = 8, tone = 'primary', label, children }) {
+export default function ProgressRing({ value, size = 96, stroke = 8, tone = 'primary', label, transition, children }) {
   const reduce = useReducedMotion();
   const r = (size - stroke) / 2;
   const c = 2 * Math.PI * r;
@@ -22,7 +22,7 @@ export default function ProgressRing({ value, size = 96, stroke = 8, tone = 'pri
           strokeDasharray={c}
           initial={false}
           animate={{ strokeDashoffset: c * (1 - left) }}
-          transition={reduce ? { duration: 0 } : { type: 'spring', stiffness: 120, damping: 20 }}
+          transition={reduce ? { duration: 0 } : transition || { type: 'spring', stiffness: 120, damping: 20 }}
           transform={`rotate(-90 ${size / 2} ${size / 2})`}
         />
       </svg>

@@ -4,9 +4,9 @@
 //   notification the patient would get (clearly marked as a demo; nothing is sent).
 // - Live six-room grid and branch routing from the public waiting-room feed (GET /api/display).
 // - Role switcher with a shared highlight (layoutId "activePill").
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
-import { AnimatePresence, motion, useReducedMotion } from 'framer-motion';
+import { AnimatePresence, motion, useReducedMotion, useScroll, useSpring } from 'framer-motion';
 import { ArrowRight, BellRing, BrainCircuit, Building2, CheckCircle2, MapPin, MonitorPlay, Navigation, RotateCcw, ShieldCheck, Sparkles, Stethoscope, Ticket } from 'lucide-react';
 import TokenFlap from '@staff/components/TokenFlap.jsx';
 import ThemeToggle from '../components/ThemeToggle.jsx';
@@ -88,9 +88,30 @@ function NetworkStatus({ feeds }) {
 }
 
 /** Live OPD Command Preview — an interactive demo of one call. */
-function CommandPreview() {
+const QUICK = { duration: 0.24, ease: [0.2, 0, 0, 1] };
+
+/** A number that rolls vertically when it changes (queue-ahead counter). */
+function RollingNumber({ value, reduce }) {
+  return (
+    <span className="lp-roll" aria-hidden="true">
+      <AnimatePresence initial={false} mode="popLayout">
+        <motion.span
+          key={value}
+          initial={reduce ? false : { y: '-70%', opacity: 0 }}
+          animate={{ y: 0, opacity: 1 }}
+          exit={reduce ? { opacity: 0 } : { y: '70%', opacity: 0 }}
+          transition={QUICK}
+        >
+          {value}
+        </motion.span>
+      </AnimatePresence>
+    </span>
+  );
+}
+
+/** Live OPD Command Preview — an interactive demo of one call (state lives in the page). */
+function CommandPreview({ step, onCall, onReset }) {
   const reduce = useReducedMotion();
-  const [step, setStep] = useState(0);
   const [notes, setNotes] = useState([]);
   const f = heroFrame(step);
   const total = DEMO.mine - DEMO.first;
@@ -98,14 +119,14 @@ function CommandPreview() {
 
   function callNext() {
     const next = heroFrame(step + 1);
-    setStep((s) => s + 1);
+    onCall();
     const text = next.called
       ? `It’s your turn: token ${next.mine}, please go to ${DEMO.room}.`
       : `${next.serving} called in ${DEMO.room}. ${next.ahead === 0 ? 'You’re next.' : `${next.ahead} ahead of you, about ${next.minutes} min.`}`;
     setNotes((n) => [{ id: Date.now(), text }, ...n].slice(0, 2));
   }
   function reset() {
-    setStep(0);
+    onReset();
     setNotes([]);
   }
 
@@ -118,40 +139,45 @@ function CommandPreview() {
 
       <div className="lp-board">
         <div className="lp-board-head">
-          <span className="lp-serving"><span className="serving-dot" key={f.serving} aria-hidden="true" /> Now serving</span>
-          <span>{DEMO.room}</span>
+          <span className="lp-serving"><span className="lp-serving-dot" aria-hidden="true" /> Now serving</span>
+          <span className="lp-board-room">{DEMO.room}</span>
         </div>
         <TokenFlap value={f.serving} serving className="lp-board-number" label={`Now serving ${f.serving}`} />
         <p className="lp-board-doctor">{DEMO.doctor}</p>
       </div>
 
-      <motion.div className={`lp-pass${done ? ' is-called' : ''}`} layout transition={{ type: 'spring', stiffness: 280, damping: 26 }}>
+      <div className={`lp-pass${done ? ' is-called' : ''}`}>
         <div className="lp-pass-main">
           <span className="lp-pass-label"><Ticket size={14} aria-hidden="true" /> Your token</span>
           <TokenFlap value={f.mine} quiet className="lp-pass-number" serving={done} />
           <motion.p
-            key={f.minutes}
+            key={`${step}-${f.minutes}`}
             className="lp-pass-wait"
-            initial={reduce ? false : { scale: 1.08, color: 'var(--color-ai)' }}
-            animate={{ scale: 1, color: 'var(--color-text)' }}
-            transition={{ duration: 0.6 }}
+            initial={reduce || step === 0 ? false : { backgroundColor: 'var(--color-ai-soft)' }}
+            animate={{ backgroundColor: 'rgba(0, 0, 0, 0)' }}
+            transition={{ duration: 0.26, delay: 0.24 }}
+            aria-live="polite"
           >
             {done ? 'Please go to Room 1 now' : <>AI wait <strong>~{f.minutes} min</strong></>}
           </motion.p>
         </div>
         <div className="lp-pass-stub">
-          <ProgressRing value={done ? 0 : (f.ahead + 1) / (total + 1)} size={82} stroke={7} tone={done ? 'signal' : 'primary'} label={done ? 'Your turn' : `${f.ahead} patients ahead`}>
-            <strong>{done ? '0' : f.ahead}</strong>
+          <ProgressRing value={done ? 0 : (f.ahead + 1) / (total + 1)} size={82} stroke={7} tone={done ? 'signal' : 'primary'} label={done ? 'Your turn' : `${f.ahead} patients ahead`} transition={QUICK}>
+            <strong><RollingNumber value={done ? 0 : f.ahead} reduce={reduce} /></strong>
             <small>ahead</small>
           </ProgressRing>
         </div>
-      </motion.div>
+      </div>
 
       <div className="lp-preview-actions">
         {done ? (
-          <button type="button" className="lp-btn lp-btn--ghost" onClick={reset}><RotateCcw size={16} aria-hidden="true" /> Start again</button>
+          <motion.button type="button" className="lp-btn lp-btn--ghost lp-btn--block" onClick={reset} whileTap={reduce ? undefined : { scale: 0.98 }}>
+            <RotateCcw size={16} aria-hidden="true" /> Start again
+          </motion.button>
         ) : (
-          <button type="button" className="lp-btn lp-btn--glow" onClick={callNext}><Stethoscope size={18} aria-hidden="true" /> Simulate doctor calling next patient</button>
+          <motion.button type="button" className="lp-btn lp-btn--primary lp-btn--block" onClick={callNext} whileTap={reduce ? undefined : { scale: 0.98 }}>
+            <Stethoscope size={18} aria-hidden="true" /> Simulate doctor calling next patient
+          </motion.button>
         )}
       </div>
 
@@ -161,10 +187,10 @@ function CommandPreview() {
             <motion.div
               key={n.id}
               className="lp-note"
-              initial={reduce ? false : { opacity: 0, x: 40 }}
-              animate={{ opacity: 1, x: 0 }}
+              initial={reduce ? false : { opacity: 0, y: -8 }}
+              animate={{ opacity: 1, y: 0 }}
               exit={{ opacity: 0, height: 0, marginTop: 0 }}
-              transition={{ type: 'spring', stiffness: 320, damping: 28 }}
+              transition={QUICK}
             >
               <BellRing size={16} aria-hidden="true" />
               <span><strong>Patient notification</strong>{n.text}</span>
@@ -174,6 +200,88 @@ function CommandPreview() {
         <p className="lp-note-hint">Demo only — no message is sent.</p>
       </div>
     </div>
+  );
+}
+
+/** Slim hairline at the top that fills as the page scrolls. */
+function ScrollProgress() {
+  const reduce = useReducedMotion();
+  const { scrollYProgress } = useScroll();
+  const scaleX = useSpring(scrollYProgress, { stiffness: 200, damping: 30, restDelta: 0.001 });
+  return <motion.div className="lp-progress" style={{ scaleX: reduce ? scrollYProgress : scaleX }} aria-hidden="true" />;
+}
+
+/** Live status of Model Town, shown in the header once the hero has scrolled away (real data). */
+function MiniStatus({ feeds, visible }) {
+  const board = feeds.items[0];
+  const rooms = (board?.servicePoints || []).filter((s) => s.type === 'OPD');
+  const serving = rooms.find((r) => r.nowServing);
+  const waiting = rooms.reduce((n, r) => n + (r.waiting || 0), 0);
+  return (
+    <AnimatePresence>
+      {visible && board && (
+        <motion.span
+          className="lp-mini"
+          role="status"
+          initial={{ opacity: 0, y: -6 }}
+          animate={{ opacity: 1, y: 0 }}
+          exit={{ opacity: 0, y: -6 }}
+          transition={QUICK}
+        >
+          <span className="lp-mini-dot" aria-hidden="true" />
+          {serving
+            ? <>{board.branch?.name} · {serving.name} now serving <strong>{serving.nowServing.displayNumber}</strong></>
+            : <>{board.branch?.name} · {waiting} waiting</>}
+        </motion.span>
+      )}
+    </AnimatePresence>
+  );
+}
+
+const STEPS = [
+  { title: 'Get a token', text: 'Pick the branch, department and doctor — from your phone or the kiosk. You see each queue and its predicted wait first.', icon: Ticket },
+  { title: 'Watch your place move', text: 'Your pass updates live: patients ahead, the doctor’s pace and a fresh AI estimate whenever the queue changes.', icon: Sparkles },
+  { title: 'Walk in when called', text: 'The lobby board and your phone show “Now serving”. Lab and pharmacy tokens for the same visit follow automatically.', icon: BellRing },
+];
+
+/**
+ * The patient journey. The active step follows the demo above (token → waiting → called), and
+ * hovering or focusing a step highlights it; the line between the steps fills up to the active one.
+ */
+function HowItWorks({ demoStep }) {
+  const [hover, setHover] = useState(null);
+  const f = heroFrame(demoStep);
+  const fromDemo = f.called ? 2 : demoStep > 0 ? 1 : 0;
+  const active = hover ?? fromDemo;
+  return (
+    <section className="lp-section" id="how" aria-labelledby="lp-how-title">
+      <div className="lp-section-head">
+        <h2 id="lp-how-title">From the front door to the doctor in three steps</h2>
+        <p>Try the preview above: the highlighted step follows the demo patient.</p>
+      </div>
+      <ol className="lp-steps" onMouseLeave={() => setHover(null)}>
+        <span className="lp-steps-track" aria-hidden="true">
+          <span className="lp-steps-fill" style={{ '--p': active / (STEPS.length - 1) }} />
+        </span>
+        {STEPS.map((s, i) => (
+          <li
+            key={s.title}
+            className={`lp-step${i === active ? ' is-active' : ''}${i < active ? ' is-done' : ''}`}
+            tabIndex={0}
+            aria-current={i === active ? 'step' : undefined}
+            onMouseEnter={() => setHover(i)}
+            onFocus={() => setHover(i)}
+            onBlur={() => setHover(null)}
+          >
+            <span className="lp-step-num" aria-hidden="true">
+              {i < active ? <CheckCircle2 size={20} /> : i + 1}
+            </span>
+            <h3><s.icon size={18} aria-hidden="true" /> {s.title}</h3>
+            <p>{s.text}</p>
+          </li>
+        ))}
+      </ol>
+    </section>
   );
 }
 
@@ -339,6 +447,16 @@ function RoleSwitcher() {
 
 export default function LandingPage() {
   const feeds = useBranchFeeds();
+  const [demoStep, setDemoStep] = useState(0);
+  const heroRef = useRef(null);
+  const [pastHero, setPastHero] = useState(false);
+  useEffect(() => {
+    const el = heroRef.current;
+    if (!el || typeof IntersectionObserver === 'undefined') return undefined;
+    const io = new IntersectionObserver(([entry]) => setPastHero(!entry.isIntersecting), { threshold: 0.05 });
+    io.observe(el);
+    return () => io.disconnect();
+  }, []);
   useEffect(() => {
     document.title = 'Smart OPD — digital queues for hospital OPDs';
   }, []);
@@ -346,16 +464,19 @@ export default function LandingPage() {
   return (
     <div className="lp">
       <a className="lp-skip" href="#lp-main">Skip to content</a>
+      <ScrollProgress />
       <header className="lp-nav">
         <Link to="/welcome" className="lp-nav-brand" aria-label="Smart OPD home"><Logo /></Link>
         <nav className="lp-nav-links" aria-label="Page sections">
+          <a href="#how">How it works</a>
           <a href="#rooms">Live rooms</a>
           <a href="#routing">Branch routing</a>
           <a href="#roles">Who it’s for</a>
         </nav>
         <div className="lp-nav-actions">
-          <NetworkStatus feeds={feeds} />
-          <Link className="lp-btn lp-btn--ghost lp-btn--sm" to="/display"><MonitorPlay size={16} aria-hidden="true" /> Lobby TV mode</Link>
+          <MiniStatus feeds={feeds} visible={pastHero} />
+          {!pastHero && <NetworkStatus feeds={feeds} />}
+          <Link className="lp-btn lp-btn--ghost lp-btn--sm lp-nav-tv" to="/display"><MonitorPlay size={16} aria-hidden="true" /> Lobby TV mode</Link>
           <ThemeToggle className="lp-theme" />
           <Link className="lp-btn lp-btn--quiet lp-btn--sm" to="/login">Sign in</Link>
           <Link className="lp-btn lp-btn--primary lp-btn--sm" to="/login?portal=patient">Get instant token</Link>
@@ -363,7 +484,7 @@ export default function LandingPage() {
       </header>
 
       <main id="lp-main">
-        <section className="lp-hero" aria-labelledby="lp-hero-title">
+        <section className="lp-hero" aria-labelledby="lp-hero-title" ref={heroRef}>
           <motion.div className="lp-hero-copy" variants={STAGGER} initial="hidden" animate="show">
             <motion.span className="lp-pill" variants={RISE}><Sparkles size={14} aria-hidden="true" /> Random Forest wait prediction, live</motion.span>
             <motion.h1 id="lp-hero-title" variants={RISE}>Wait from home, not in the hallway.</motion.h1>
@@ -377,9 +498,10 @@ export default function LandingPage() {
             </motion.div>
             <motion.p className="lp-hero-note" variants={RISE}>Three Lahore branches, 28 doctors, lab and pharmacy counters — one live system.</motion.p>
           </motion.div>
-          <CommandPreview />
+          <CommandPreview step={demoStep} onCall={() => setDemoStep((s) => s + 1)} onReset={() => setDemoStep(0)} />
         </section>
 
+        <HowItWorks demoStep={demoStep} />
         <LiveRooms feeds={feeds} />
         <BranchRouting feeds={feeds} />
         <RoleSwitcher />
