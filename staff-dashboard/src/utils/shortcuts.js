@@ -4,7 +4,7 @@
 import { ACTION_KEYS } from './stageActions.js';
 
 export const SHORTCUTS = [
-  { keys: ACTION_KEYS['call-next'], action: 'call-next', label: 'Call next patient' },
+  { keys: ACTION_KEYS['call-next'], action: 'call-next', label: 'Call next patient (Space works too)' },
   { keys: ACTION_KEYS.start, action: 'start', label: 'Start service' },
   { keys: ACTION_KEYS.skip, action: 'skip', label: 'Skip (absent) — asks for confirmation' },
   { keys: ACTION_KEYS.recall, action: 'recall', label: 'Recall the last skipped token' },
@@ -17,6 +17,17 @@ export const SHORTCUTS = [
 ];
 
 const BY_KEY = new Map(SHORTCUTS.map((s) => [s.keys.toLowerCase(), s.action]));
+// Space is a second key for the busiest action. It is ignored on buttons, links and tabs, where
+// Space already activates the focused control.
+BY_KEY.set(' ', 'call-next');
+
+function isActivatable(el) {
+  if (!el) return false;
+  const tag = String(el.tagName || '').toUpperCase();
+  if (tag === 'BUTTON' || tag === 'A' || tag === 'SUMMARY') return true;
+  const role = typeof el.getAttribute === 'function' ? el.getAttribute('role') : null;
+  return ['button', 'tab', 'link', 'menuitem', 'checkbox', 'switch', 'radio'].includes(role);
+}
 
 function isEditable(el) {
   if (!el) return false;
@@ -45,5 +56,6 @@ export function shortcutAction(event, { dialogOpen = false } = {}) {
   if (event.ctrlKey || event.altKey || event.metaKey) return null;
   if (dialogOpen || isEditable(event.target) || insideDialog(event.target)) return null;
   const key = String(event.key || '').toLowerCase();
+  if (key === ' ' && isActivatable(event.target)) return null;
   return BY_KEY.get(key) || null;
 }

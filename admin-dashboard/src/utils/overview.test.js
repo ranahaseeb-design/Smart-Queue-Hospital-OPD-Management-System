@@ -119,3 +119,23 @@ describe('kpiAnnouncement (aria-live summary)', () => {
     ])).toBe('Waiting now 12. Avg current wait 32 min');
   });
 });
+
+describe('executive KPIs', () => {
+  it('finds the forecast hour with the most expected arrivals', async () => {
+    const { peakHour } = await import('./overview.js');
+    const rows = [
+      { forecastHour: '2026-12-10T09:00:00', expectedArrivals: 4 },
+      { forecastHour: '2026-12-10T10:00:00', expectedArrivals: 6.4 },
+      { forecastHour: '2026-12-10T10:00:00', expectedArrivals: 3 },
+      { forecastHour: '2026-12-10T11:00:00', expectedArrivals: 5 },
+    ];
+    expect(peakHour(rows)).toEqual({ hour: '10:00', arrivals: 9 });
+    expect(peakHour([])).toBeNull();
+  });
+  it('measures doctor utilization from OPD rooms serving now', async () => {
+    const { doctorUtilization } = await import('./overview.js');
+    const sps = [{ type: 'OPD', nowServing: { displayNumber: 'OPD-001' } }, { type: 'OPD', nowServing: null }, { type: 'LAB', nowServing: { displayNumber: 'LAB-001' } }];
+    expect(doctorUtilization(sps, 4)).toEqual({ percent: 25, busy: 1, doctors: 4 });
+    expect(doctorUtilization(sps, 0)).toBeNull();
+  });
+});

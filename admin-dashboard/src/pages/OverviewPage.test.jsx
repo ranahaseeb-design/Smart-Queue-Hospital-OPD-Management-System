@@ -70,13 +70,16 @@ beforeEach(() => {
 });
 
 describe('<OverviewPage>', () => {
-  it('shows the 7 KPIs, a Live indicator tied to the socket and sparklines from trend', async () => {
+  it('shows the 10 KPIs (incl. utilization, AI accuracy, peak hour), a Live indicator and sparklines from trend', async () => {
     mockApi();
     renderPage();
     await screen.findByText('Today at a glance');
     expect(screen.getByText('Waiting now')).toBeTruthy();
     expect(screen.getByText('Active service points')).toBeTruthy();
-    expect(document.querySelectorAll('.kpi-live')).toHaveLength(7);
+    expect(document.querySelectorAll('.kpi-live')).toHaveLength(10);
+    expect(screen.getByText('AI prediction accuracy')).toBeTruthy();
+    expect(screen.getByText('Peak hour today')).toBeTruthy();
+    expect(screen.getByText('Doctor utilization')).toBeTruthy();
     // trend-backed tiles get a sparkline (waiting, in service, completed, avg wait, max wait)
     expect(document.querySelectorAll('svg.sparkline')).toHaveLength(5);
     expect(document.querySelector('.live-indicator').dataset.status).toBe('live');

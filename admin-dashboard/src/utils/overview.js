@@ -126,3 +126,24 @@ export function kpiAnnouncement(items) {
     .map((i) => `${i.label} ${Math.round(Number(i.value))}${i.unit ? ` ${i.unit}` : ''}`)
     .join('. ');
 }
+
+/** Hour with the most expected arrivals across the forecast rows of one day: { hour: "10:00", arrivals } or null. */
+export function peakHour(forecasts) {
+  const byHour = new Map();
+  for (const f of Array.isArray(forecasts) ? forecasts : []) {
+    const hour = String(f.forecastHour || '').slice(11, 16);
+    if (!hour) continue;
+    byHour.set(hour, (byHour.get(hour) || 0) + (Number(f.expectedArrivals) || 0));
+  }
+  let best = null;
+  for (const [hour, arrivals] of byHour) if (!best || arrivals > best.arrivals) best = { hour, arrivals };
+  return best && best.arrivals > 0 ? { hour: best.hour, arrivals: Math.round(best.arrivals) } : null;
+}
+
+/** Share of on-duty doctors with a patient right now (OPD rooms that are serving), 0-100, or null. */
+export function doctorUtilization(servicePoints, activeDoctors) {
+  const doctors = Number(activeDoctors);
+  if (!Number.isFinite(doctors) || doctors <= 0) return null;
+  const busy = (Array.isArray(servicePoints) ? servicePoints : []).filter((sp) => sp.type === 'OPD' && sp.nowServing).length;
+  return { percent: Math.round((Math.min(busy, doctors) / doctors) * 100), busy, doctors };
+}

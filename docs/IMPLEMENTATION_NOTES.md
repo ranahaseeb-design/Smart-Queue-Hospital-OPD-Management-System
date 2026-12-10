@@ -74,6 +74,20 @@ These exist only for presentations and are off in production (`DEMO_TOOLS=false`
   on, either under the role cards on the login page or in the admin user menu. The setting is saved
   per browser, so a normal user's screens stay clean.
 
+## Additions beyond the FYP document (presentation)
+
+These change how the system is presented, not what it does; each shows real data from the system.
+
+- **Public product page** (`/` signed out, `/welcome`): live rooms, branch routing from real waits,
+  a role switcher, and a demo of one doctor call (marked "Demo"; nothing is sent).
+- **Sign-in status panel:** server uptime (`GET /api/health` `uptimeSeconds`), waiting patients,
+  rooms and the active model; an offline server is shown as offline, never with sample data.
+- **QR code on the token pass** (opens the live pass on another phone), **lobby TV ticker**
+  (live department waits plus standing notices), and admin KPIs **AI prediction accuracy**
+  (share of held-out patients predicted within ±10 min), **peak hour today** (from the forecast)
+  and **doctor utilization** (on-duty doctors with a patient now).
+- **Space** calls the next patient on the doctor console (as well as N).
+
 ## Not implemented
 
 - Phone push notifications (Firebase) and SMS: the website uses in-app notifications (and e-mail

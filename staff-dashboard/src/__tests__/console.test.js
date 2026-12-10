@@ -189,4 +189,11 @@ describe('shortcutAction', () => {
     expect(shortcutAction(ev('n'), { dialogOpen: true })).toBeNull();
     expect(shortcutAction(ev('n', { target: { tagName: 'BUTTON', closest: () => ({}) } }))).toBeNull();
   });
+
+  it('Space also calls the next patient, except on a focused button, link or tab', () => {
+    expect(shortcutAction(ev(' '))).toBe('call-next');
+    expect(shortcutAction(ev(' ', { target: { tagName: 'BUTTON' } }))).toBeNull();
+    expect(shortcutAction(ev(' ', { target: { tagName: 'DIV', getAttribute: (k) => (k === 'role' ? 'tab' : null) } }))).toBeNull();
+    expect(shortcutAction(ev(' ', { repeat: true }))).toBeNull();
+  });
 });

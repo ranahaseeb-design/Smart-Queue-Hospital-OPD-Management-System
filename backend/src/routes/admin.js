@@ -111,6 +111,7 @@ router.get('/forecast-status', async (req, res) => {
         maeMinutes: active.metrics ? active.metrics.mae : null,
         baselineMaeMinutes: active.metrics ? active.metrics.baselineMae : null,
         r2: active.metrics ? active.metrics.r2 : null,
+        within10: active.metrics ? active.metrics.within10 : null,
       };
     }
   } catch {

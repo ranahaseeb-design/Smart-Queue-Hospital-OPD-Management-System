@@ -26,3 +26,13 @@ describe('display board', () => {
     expect(waitText(undefined)).toBeNull();
   });
 });
+
+describe('lobby ticker', () => {
+  it('puts live department waits first, then the standing notices', async () => {
+    const { tickerItems } = await import('./DisplayBoard.jsx');
+    const items = tickerItems({ departments: [{ name: 'ENT OPD', waiting: 3, estimatedWaitMinutes: 12.2 }] });
+    expect(items[0]).toBe('ENT OPD: 3 waiting, estimated wait ~12 min');
+    expect(items.some((t) => t.startsWith('Emergency, senior'))).toBe(true);
+    expect(tickerItems(null).length).toBeGreaterThan(0);
+  });
+});

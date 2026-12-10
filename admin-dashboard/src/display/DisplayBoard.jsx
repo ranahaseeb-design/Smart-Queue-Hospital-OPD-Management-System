@@ -12,6 +12,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { API_URL } from '../api/client.js';
 import { playChime } from '../patient/chime.js';
 import TokenFlap from '@staff/components/TokenFlap.jsx';
+import { motion, useReducedMotion } from 'framer-motion';
 import './display.css';
 
 const REFRESH_MS = 3000;
@@ -65,6 +66,45 @@ export function newlyCalled(previous, servicePoints) {
   }
   return changed;
 }
+
+/** Ticker lines: live department waits first, then the standing notices of the OPD. */
+export function tickerItems(board) {
+  const depts = (board?.departments || []).map((d) => {
+    const wait = waitText(d.estimatedWaitMinutes);
+    return `${d.name}: ${d.waiting} waiting${wait ? `, estimated wait ${wait}` : ''}`;
+  });
+  return [
+    ...depts,
+    'Emergency, senior (60+) and differently-abled patients are called first',
+    'Lab and pharmacy tokens come from your doctor — no need to queue again',
+    'Follow your token live on your phone: scan the QR code on your token pass',
+    'Please keep your token number ready when your room is called',
+  ];
+}
+
+function Ticker({ items }) {
+  const reduce = useReducedMotion();
+  if (!items.length) return null;
+  const row = items.map((t, i) => <span key={i} className="dp-ticker-item">{t}</span>);
+  return (
+    <div className="dp-ticker" role="marquee" aria-label="Announcements">
+      <span className="dp-ticker-label">Live</span>
+      <div className="dp-ticker-viewport">
+        {reduce ? (
+          <div className="dp-ticker-static">{row}</div>
+        ) : (
+          <div className="dp-ticker-track" style={{ '--ticker-s': `${Math.max(30, items.length * 9)}s` }}>
+            <div className="dp-ticker-run">{row}</div>
+            <div className="dp-ticker-run" aria-hidden="true">{row}</div>
+          </div>
+        )}
+      </div>
+    </div>
+  );
+}
+
+const GRID = { hidden: {}, show: { transition: { staggerChildren: 0.045 } } };
+const CARD = { hidden: { opacity: 0, y: 16 }, show: { opacity: 1, y: 0, transition: { type: 'spring', stiffness: 260, damping: 26 } } };
 
 export default function DisplayBoard() {
   const [branchId, setBranchId] = useState(null);
@@ -167,9 +207,13 @@ export default function DisplayBoard() {
 
       {board && (
         <main className="dp-main">
-          <section aria-label="OPD rooms" className="dp-grid">
-            {opd.map((sp) => <RoomCard key={sp.id} sp={sp} flash={flash[sp.id]} />)}
-          </section>
+          <motion.section aria-label="OPD rooms" className="dp-grid" variants={GRID} initial="hidden" animate="show">
+            {opd.map((sp) => (
+              <motion.div key={sp.id} variants={CARD} className="dp-cell">
+                <RoomCard sp={sp} flash={flash[sp.id]} />
+              </motion.div>
+            ))}
+          </motion.section>
 
           {counters.length > 0 && (
             <section className="dp-counters" aria-labelledby="dp-counters-title">
@@ -194,6 +238,7 @@ export default function DisplayBoard() {
           ))}
         </footer>
       )}
+      {board && <Ticker items={tickerItems(board)} />}
     </div>
   );
 }
@@ -219,7 +264,7 @@ function NowServing({ serving, flash, compact = false }) {
     <div className={`dp-now${compact ? ' dp-now--compact' : ''}${flash ? ' is-flash' : ''}`}>
       <span className="dp-now-label">Now serving</span>
       <span className="dp-now-number">
-        {serving ? <TokenFlap value={serving.displayNumber} label={`Now serving ${serving.displayNumber}`} /> : <TokenFlap value="___" ghost quiet label="No one is being served" />}
+        {serving ? <TokenFlap value={serving.displayNumber} serving label={`Now serving ${serving.displayNumber}`} /> : <TokenFlap value="___" ghost quiet label="No one is being served" />}
       </span>
       {serving && !compact && <span className="dp-now-state">{serving.status === 'IN_SERVICE' ? 'In consultation' : 'Please come in'}</span>}
     </div>

@@ -152,17 +152,26 @@ flutter run --dart-define=API_URL=http://10.0.2.2:4000
 
 See [mobile_app/README.md](mobile_app/README.md) for details.
 
-## Design ("Token Board")
+## Design ("Swiss Pearl + Electric Indigo & Coral Pulse")
 
-The look is taken from the amber LED token boards of OPD waiting halls: scrub-navy surfaces, token
-amber for the number being served and the main action, recovery green and alert red for status.
-Headings and token numbers use *Bricolage Grotesque*; everything people read uses *Atkinson
-Hyperlegible*, a typeface designed for low-vision readers (many OPD patients are elderly). Both are
-bundled with the app (no internet needed). Token numbers appear as a split-flap display
-(`staff-dashboard/src/components/TokenFlap.jsx`) on the patient's token pass,
-the doctor's console and the waiting-room board; a digit only flips when it changes, and
-reduced-motion settings turn the animation off. Colours live in `staff-dashboard/src/styles/tokens.css`
-(dark and light themes) and the brand layer in `brand.css`.
+Light-first for long hospital shifts: alabaster canvas, white cards with hairline borders,
+obsidian / zinc text. **Electric indigo** for actions, **cerulean** for AI predictions, branch routing
+and live status, **rose-coral only for a token that is "Now serving"**; no medical green or teal.
+Headings use *Plus Jakarta Sans*, controls *Inter*, token numbers, timers and metrics *JetBrains Mono*
+(tabular digits). All fonts are bundled (no internet needed). Dark mode stays available from the
+theme toggle; the lobby TV board always uses its own OLED obsidian palette.
+
+Motion (framer-motion, reduced-motion respected): split-flap token numbers that flip only the
+changed digits (spring rotateX), a gliding highlight on the five sign-in roles with the chosen form
+opening inline, the patient token pass sliding in like a printed boarding pass with a QR code and a
+countdown ring, staggered entrances on admin KPI tiles and TV room cards, and a scrolling
+announcement ticker on the TV board.
+
+**Product page** (`/` when signed out, and `/welcome`): a "Live OPD Command Preview" demo with a
+*Simulate doctor calling next patient* button (clearly marked demo), the live rooms of Model Town,
+a branch-routing card built from the real waits of all three branches, and a role switcher.
+**Sign-in** shows live system status (uptime, waiting patients, rooms, active AI model) from the
+running system; when the server is down it says so instead of showing sample data.
 
 ## Demo accounts
 

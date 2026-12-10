@@ -6,6 +6,7 @@
 // and a "● Live" indicator, and a department load matrix with expandable doctor rows.
 // Every number comes from the API; missing new fields (trend, doctors) simply hide those extras.
 import { useCallback, useMemo, useState } from 'react';
+import { motion, useReducedMotion } from 'framer-motion';
 import { Link } from 'react-router-dom';
 import { Bar, BarChart, CartesianGrid, Cell, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts';
 import DataTable from '../components/DataTable.jsx';
@@ -22,10 +23,10 @@ import {
 import { useScope } from '../context/ScopeContext.jsx';
 import { useResource } from '../hooks/useResource.js';
 import { useLiveRefresh, LIVE_POLL_MS } from '../hooks/useLiveRefresh.js';
-import { fmtMinutes, formatDateTime, timeAgo } from '../utils/format.js';
+import { fmtMinutes, formatDateTime, timeAgo, today } from '../utils/format.js';
 import { congestionColor } from '../utils/chartTheme.js';
 import { useChartTheme } from '../hooks/useChartTheme.js';
-import { filterDepartments, kpiAnnouncement, trendSeries } from '../utils/overview.js';
+import { doctorUtilization, filterDepartments, kpiAnnouncement, peakHour, trendSeries } from '../utils/overview.js';
 import { ServicePointType } from './ServicePointsPage.jsx';
 
 const LEVEL_RANK = { CRITICAL: 2, HIGH: 1, NORMAL: 0 };
@@ -74,6 +75,10 @@ export default function OverviewPage() {
   const { scopeQuery, branchName, branchId, branch } = useScope();
   const dash = useResource('/admin/dashboard', scopeQuery);
   const alerts = useResource('/admin/alerts', scopeQuery);
+  const forecastStatus = useResource('/admin/forecast-status');
+  const forecastQuery = useMemo(() => ({ ...scopeQuery, date: today() }), [scopeQuery]);
+  const forecastRows = useResource('/admin/forecasts', forecastQuery);
+  const reduceMotion = useReducedMotion();
   const [deptFilter, setDeptFilter] = useState('');
   const chart = useChartTheme();
 
@@ -135,6 +140,11 @@ export default function OverviewPage() {
       ratio: d.congestionRatio,
     }));
 
+  // Executive tiles from the model registry and today's forecast (real figures only).
+  const aiModel = forecastStatus.data?.waitModel || null;
+  const peak = peakHour(forecastRows.data);
+  const util = doctorUtilization(servicePoints, kpis.activeDoctors);
+
   const levelTone = (lvl) => (lvl === 'CRITICAL' ? 'danger' : lvl === 'HIGH' ? 'warning' : 'default');
   const tiles = selectedDept ? [
     { key: 'waiting', label: 'Waiting', value: selectedDept.waiting, icon: 'users', tone: 'primary', hint: selectedDept.name || selectedDept.specialty },
@@ -159,6 +169,18 @@ export default function OverviewPage() {
     {
       key: 'sp', label: 'Active service points', value: kpis.activeServicePoints, icon: 'servicePoints',
       hint: congested ? `${congested} congested department${congested === 1 ? '' : 's'}` : 'No congestion',
+    },
+    {
+      key: 'util', label: 'Doctor utilization', value: util ? util.percent : null, unit: '%', icon: 'doctors',
+      hint: util ? `${util.busy} of ${util.doctors} doctors with a patient` : 'No doctors on duty',
+    },
+    {
+      key: 'ai', label: 'AI prediction accuracy', value: aiModel?.within10 ?? null, unit: '%', decimals: 1, icon: 'models', tone: 'ai',
+      hint: aiModel ? `within ±10 min on held-out patients (MAE ${aiModel.maeMinutes} min vs formula ${aiModel.baselineMaeMinutes})` : 'No active model — formula estimates',
+    },
+    {
+      key: 'peak', label: 'Peak hour today', value: peak ? Number(peak.hour.slice(0, 2)) : null, unit: ':00', icon: 'forecast', tone: 'warning',
+      hint: peak ? `about ${peak.arrivals} arrivals expected (forecast)` : 'No forecast for today',
     },
   ];
   const announcement = kpiAnnouncement(tiles);
@@ -224,11 +246,23 @@ export default function OverviewPage() {
               <LiveIndicator refreshing={dash.refreshing} pollSeconds={LIVE_POLL_MS / 1000} />
               {!selectedDept && trend.length > 1 && <span className="muted small section-note">Sparklines: hourly trend today</span>}
             </div>
-            <div className="kpi-grid">
+            <motion.div
+              className="kpi-grid"
+              key={selectedDept ? 'dept' : 'all'}
+              initial={reduceMotion ? false : 'hidden'}
+              animate="show"
+              variants={{ hidden: {}, show: { transition: { staggerChildren: 0.045 } } }}
+            >
               {tiles.map(({ key, ...t }) => (
-                <LiveKpiTile key={`${selectedDept ? 'd' : 'k'}-${key}`} {...t} trendLabels={trendLabels} />
+                <motion.div
+                  key={`${selectedDept ? 'd' : 'k'}-${key}`}
+                  className="kpi-cell"
+                  variants={{ hidden: { opacity: 0, y: 12 }, show: { opacity: 1, y: 0, transition: { type: 'spring', stiffness: 260, damping: 26 } } }}
+                >
+                  <LiveKpiTile {...t} trendLabels={trendLabels} />
+                </motion.div>
               ))}
-            </div>
+            </motion.div>
             <p className="sr-only" aria-live="polite" aria-atomic="true">{announcement}</p>
           </section>
 

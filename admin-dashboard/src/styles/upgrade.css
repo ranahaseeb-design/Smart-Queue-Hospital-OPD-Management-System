@@ -435,3 +435,10 @@
 /* Model Management: automatic retraining schedule (FR-22). */
 .schedule-row { display: flex; flex-wrap: wrap; align-items: flex-end; gap: var(--space-3); margin-bottom: var(--space-3); }
 .schedule-row .field { min-width: 11rem; }
+
+/* Executive KPI tiles: AI accuracy in cerulean; cells keep the grid's equal heights. */
+.kpi-cell { display: flex; min-width: 0; }
+.kpi-cell > .kpi { flex: 1; }
+.kpi-ai { border-color: color-mix(in srgb, var(--color-ai) 30%, transparent); }
+.kpi-ai .kpi-icon { background: var(--color-ai-soft); color: var(--color-ai-text); }
+.kpi-ai .kpi-value { color: var(--color-ai-text); }

@@ -22,37 +22,37 @@ const throwingStorage = {
   removeItem: () => { throw new Error('blocked'); },
 };
 
-describe('theme toggle: Dark <-> Light, dark default (Decision 5)', () => {
-  it('has exactly two themes and dark is the default', () => {
+describe('theme toggle: Light <-> Dark, light default (daylight-first)', () => {
+  it('has exactly two themes and light is the default', () => {
     expect(THEMES).toEqual(['dark', 'light']);
     expect(DEFAULT_THEME).toBe('light');
     expect(THEME_KEY).toBe('smartopd.theme');
   });
 
-  it('toggles Dark -> Light -> Dark; unknown values count as dark', () => {
+  it('toggles Light -> Dark -> Light; unknown values count as light', () => {
     expect(nextTheme('dark')).toBe('light');
     expect(nextTheme('light')).toBe('dark');
-    expect(nextTheme('system')).toBe('light');
-    expect(nextTheme(undefined)).toBe('light');
+    expect(nextTheme('system')).toBe('dark');
+    expect(nextTheme(undefined)).toBe('dark');
   });
 
-  it('normalises anything that is not "light" to dark', () => {
-    expect(normaliseTheme('light')).toBe('light');
+  it('normalises anything that is not "dark" to light', () => {
+    expect(normaliseTheme('dark')).toBe('dark');
     ['light', 'system', 'purple', '', null, undefined, 1].forEach((v) => expect(normaliseTheme(v)).toBe('light'));
   });
 
   it('stores the choice under smartopd.theme and reads it back', () => {
     const storage = memoryStorage();
-    expect(readTheme(storage)).toBe('dark');
-    storeTheme('light', storage);
-    expect(storage.data[THEME_KEY]).toBe('light');
     expect(readTheme(storage)).toBe('light');
     storeTheme('dark', storage);
     expect(storage.data[THEME_KEY]).toBe('dark');
     expect(readTheme(storage)).toBe('dark');
+    storeTheme('light', storage);
+    expect(storage.data[THEME_KEY]).toBe('light');
+    expect(readTheme(storage)).toBe('light');
   });
 
-  it('a toggle round trip alternates light and dark', () => {
+  it('a toggle round trip alternates dark and light', () => {
     const storage = memoryStorage();
     let theme = readTheme(storage);
     const seen = [];
@@ -61,26 +61,26 @@ describe('theme toggle: Dark <-> Light, dark default (Decision 5)', () => {
       storeTheme(theme, storage);
       seen.push(readTheme(storage));
     }
-    expect(seen).toEqual(['light', 'dark', 'light']);
+    expect(seen).toEqual(['dark', 'light', 'dark']);
   });
 
-  it('falls back to dark for invalid or legacy values and survives blocked storage', () => {
-    expect(readTheme(memoryStorage({ [THEME_KEY]: 'purple' }))).toBe('dark');
-    expect(readTheme(memoryStorage({ [THEME_KEY]: 'system' }))).toBe('dark');
-    expect(readTheme(throwingStorage)).toBe('dark');
-    expect(() => storeTheme('light', throwingStorage)).not.toThrow();
-    expect(readTheme(undefined)).toBe('dark');
+  it('falls back to light for invalid or legacy values and survives blocked storage', () => {
+    expect(readTheme(memoryStorage({ [THEME_KEY]: 'purple' }))).toBe('light');
+    expect(readTheme(memoryStorage({ [THEME_KEY]: 'system' }))).toBe('light');
+    expect(readTheme(throwingStorage)).toBe('light');
+    expect(() => storeTheme('dark', throwingStorage)).not.toThrow();
+    expect(readTheme(undefined)).toBe('light');
   });
 
   it('always sets data-theme on the root', () => {
     const root = { dataset: {} };
-    applyTheme('light', root);
-    expect(root.dataset.theme).toBe('light');
     applyTheme('dark', root);
     expect(root.dataset.theme).toBe('dark');
+    applyTheme('light', root);
+    expect(root.dataset.theme).toBe('light');
     applyTheme('bogus', root);
-    expect(root.dataset.theme).toBe('dark');
-    expect(() => applyTheme('dark', null)).not.toThrow();
+    expect(root.dataset.theme).toBe('light');
+    expect(() => applyTheme('light', null)).not.toThrow();
   });
 });
 
@@ -96,18 +96,18 @@ describe('index.html theme boot script (before first paint)', () => {
     return attrs['data-theme'];
   }
 
-  it('is inline in <head> and defaults the root to dark', () => {
+  it('is inline in <head> and defaults the root to light', () => {
     expect(script).toBeTruthy();
-    expect(html).toMatch(/<html lang="en" data-theme="dark">/);
+    expect(html).toMatch(/<html lang="en" data-theme="light">/);
     expect(html.indexOf('theme-boot')).toBeLessThan(html.indexOf('</head>'));
   });
 
-  it('applies light only when light is stored, dark otherwise, and tolerates blocked storage', () => {
-    expect(boot(memoryStorage({ [THEME_KEY]: 'light' }))).toBe('light');
+  it('applies dark only when dark is stored, light otherwise, and tolerates blocked storage', () => {
     expect(boot(memoryStorage({ [THEME_KEY]: 'dark' }))).toBe('dark');
-    expect(boot(memoryStorage({ [THEME_KEY]: 'system' }))).toBe('dark');
-    expect(boot(memoryStorage())).toBe('dark');
-    expect(boot(throwingStorage)).toBe('dark');
+    expect(boot(memoryStorage({ [THEME_KEY]: 'light' }))).toBe('light');
+    expect(boot(memoryStorage({ [THEME_KEY]: 'system' }))).toBe('light');
+    expect(boot(memoryStorage())).toBe('light');
+    expect(boot(throwingStorage)).toBe('light');
   });
 });
 

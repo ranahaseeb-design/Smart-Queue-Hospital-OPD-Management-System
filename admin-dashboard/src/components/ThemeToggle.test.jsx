@@ -6,26 +6,26 @@ import ThemeToggle from './ThemeToggle.jsx';
 import { useChartTheme } from '../hooks/useChartTheme.js';
 
 describe('<ThemeToggle>', () => {
-  it('starts dark when nothing is stored and toggles Dark <-> Light, persisting the choice', () => {
+  it('starts light when nothing is stored and toggles Light <-> Dark, persisting the choice', () => {
     render(<ThemeToggle />);
-    const btn = screen.getByRole('button', { name: 'Switch to light theme' });
-    expect(document.documentElement.dataset.theme).toBe('dark');
+    const btn = screen.getByRole('button', { name: 'Switch to dark theme' });
+    expect(document.documentElement.dataset.theme).toBe('light');
 
     fireEvent.click(btn);
-    expect(document.documentElement.dataset.theme).toBe('light');
-    expect(localStorage.getItem('smartopd.theme')).toBe('light');
-    expect(screen.getByRole('button', { name: 'Switch to dark theme' })).toBeTruthy();
-
-    fireEvent.click(screen.getByRole('button', { name: 'Switch to dark theme' }));
     expect(document.documentElement.dataset.theme).toBe('dark');
     expect(localStorage.getItem('smartopd.theme')).toBe('dark');
+    expect(screen.getByRole('button', { name: 'Switch to light theme' })).toBeTruthy();
+
+    fireEvent.click(screen.getByRole('button', { name: 'Switch to light theme' }));
+    expect(document.documentElement.dataset.theme).toBe('light');
+    expect(localStorage.getItem('smartopd.theme')).toBe('light');
   });
 
-  it('restores a stored light theme', () => {
-    localStorage.setItem('smartopd.theme', 'light');
+  it('restores a stored dark theme', () => {
+    localStorage.setItem('smartopd.theme', 'dark');
     render(<ThemeToggle />);
-    expect(document.documentElement.dataset.theme).toBe('light');
-    expect(screen.getByRole('button', { name: 'Switch to dark theme' })).toBeTruthy();
+    expect(document.documentElement.dataset.theme).toBe('dark');
+    expect(screen.getByRole('button', { name: 'Switch to light theme' })).toBeTruthy();
   });
 });
 
