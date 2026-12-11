@@ -125,6 +125,9 @@ test('waiting-room board: token numbers per room and counter, no patient names, 
   assert.equal(anon.status, 200);
   assert.equal(anon.body.branch.name, 'Model Town');
   assert.equal(anon.body.branches.length, 3);
+  // Address and coordinates for the product page's branch cards and directions links.
+  assert.ok(anon.body.branches.every((b) => b.address && Number.isFinite(b.latitude) && Number.isFinite(b.longitude)));
+  assert.ok(anon.body.departments.every((d) => typeof d.specialty === 'string'));
   const gulberg = anon.body.branches.find((b) => b.name === 'Gulberg');
   const other = await ctx.api.get(`/display?branchId=${gulberg.id}`, null);
   assert.equal(other.status, 200);

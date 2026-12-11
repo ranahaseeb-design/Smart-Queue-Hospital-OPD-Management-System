@@ -231,7 +231,7 @@ them on with the switch under the role cards on the login page, or in the admin 
 | Backend | `cd backend && npm test` | 153 tests (node:test; integration tests use temporary MongoDB databases) |
 | AI service | `cd ai-service && pytest` | 45 tests (mongomock) |
 | Staff screens (module) | `cd staff-dashboard && npx vitest run` | 97 tests |
-| Smart OPD Dashboard | `cd admin-dashboard && npx vitest run` | 148 tests |
+| Smart OPD Dashboard | `cd admin-dashboard && npx vitest run` | 151 tests |
 | Patient app | `cd mobile_app && flutter test` | widget and model tests |
 
 ## Requirements coverage

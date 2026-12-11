@@ -133,9 +133,22 @@ async function loadBalancer(db, user, now = time.clock.now()) {
 
 const TYPE_ORDER = { OPD: 0, LAB: 1, PHARMACY: 2 };
 
+/** Branch fields shown on public screens (lobby board, product page). */
+function publicBranch(b) {
+  const lat = Number(b.latitude);
+  const lng = Number(b.longitude);
+  return {
+    id: b._id,
+    name: b.name,
+    address: b.address || null,
+    latitude: Number.isFinite(lat) ? lat : null,
+    longitude: Number.isFinite(lng) ? lng : null,
+  };
+}
+
 /** Public board data: the requested branch, or the first active branch. */
 async function displayBoard(db, requestedBranchId = null, now = time.clock.now()) {
-  const activeBranches = await Branch.find({ status: 'ACTIVE' }, { name: 1 }).sort({ _id: 1 }).session(sess(db)).lean();
+  const activeBranches = await Branch.find({ status: 'ACTIVE' }, { name: 1, address: 1, latitude: 1, longitude: 1 }).sort({ _id: 1 }).session(sess(db)).lean();
   if (!activeBranches.length) throw notFound('No active branch');
   const branch = requestedBranchId ? activeBranches.find((b) => b._id === requestedBranchId) : activeBranches[0];
   if (!branch) throw notFound('Branch not found');
@@ -188,6 +201,7 @@ async function displayBoard(db, requestedBranchId = null, now = time.clock.now()
     departments.push({
       departmentId: d._id,
       name: d.name,
+      specialty: d.specialty,
       waiting: c.waiting,
       estimatedWaitMinutes: waits.length ? Math.round(Math.min(...waits)) : null,
       congestionLevel: c.level,
@@ -195,8 +209,8 @@ async function displayBoard(db, requestedBranchId = null, now = time.clock.now()
   }
 
   return {
-    branch: { id: branch._id, name: branch.name },
-    branches: activeBranches.map((b) => ({ id: b._id, name: b.name })),
+    branch: publicBranch(branch),
+    branches: activeBranches.map(publicBranch),
     generatedAt: time.toApi(now),
     servicePoints,
     departments,
