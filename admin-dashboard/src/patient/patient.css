@@ -419,7 +419,8 @@ body {
 .pt-stars button:focus-visible { outline: none; box-shadow: 0 0 0 3px var(--color-focus-ring); border-radius: var(--radius-sm); }
 @media (max-width: 760px) {
   .pt-header { flex-wrap: wrap; }
-  .pt-nav { order: 3; width: 100%; }
+  .pt-nav { order: 3; width: 100%; min-width: 0; overflow-x: auto; scrollbar-width: none; }
+  .pt-nav::-webkit-scrollbar { display: none; }
 }
 
 /* ---- Notifications badge + list, profile form ---- */
@@ -459,3 +460,8 @@ label.pt-label { display: grid; gap: var(--space-1); }
 .pt-branch.is-fastest { border-color: var(--color-ai); box-shadow: 0 0 0 1px var(--color-ai), var(--shadow-sm); transform: translateY(-2px); }
 .pt-fastest { align-self: flex-start; padding: 1px 8px; border-radius: 999px; background: var(--color-ai-soft); color: var(--color-ai-text); font-size: var(--text-xs); font-weight: 600; }
 @media (prefers-reduced-motion: reduce) { .pt-branch.is-fastest { transform: none; } }
+
+/* "Need help choosing a department or branch? Ask AI" (opens the Smart OPD Care Navigator) */
+.pt-askai {
+  margin: 2px 0 12px;
+}

@@ -83,6 +83,13 @@ non-clinical queue data only (FR-01…FR-22, UC-01…UC-19, Data Dictionary 4.9,
     Portal takes over the mobile app's patient tasks: sign-up on the login page, **Profile**, and
     **Notifications** (unread badge). The backend adds appointment reminders and scheduled
     retraining (`GET/PUT /admin/models/schedule`, setting `retrainSchedule`).
+14. **Smart OPD Care Navigator (December 2026)** — an AI patient assistant beyond the FYP document's
+    scope, added on request: a chat drawer on the product page, sign-in page and Patient Portal
+    (`POST /api/ai-assistant/chat`). Claude (Anthropic Messages API, `@anthropic-ai/sdk`) runs a
+    tool-use loop over five live tools (token status, Eq. 6.3 branch ranking, symptom routing,
+    booking proposal, schedules); the patient confirms bookings with the normal `POST /tokens`.
+    Emergency red flags use fixed rules, not the model. Without an `ANTHROPIC_API_KEY` the quick
+    actions run the same tools directly ("offline" mode) — live data, never canned answers.
 
 ## Phase 1 — backend, database, AI (branch `upgrade/backend`)
 

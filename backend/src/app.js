@@ -9,6 +9,7 @@
  *   /api/staff/*, /service-points/*  staff queue operations                           (FR-04, FR-12)
  *   /api/recommendations, /appointments, /visits, /notifications                      (FR-08..11, FR-19, FR-20)
  *   /api/admin/*                     BRANCH_ADMIN / HOSPITAL_ADMIN                     (FR-14..18, FR-20, FR-22)
+ *   /api/ai-assistant/*              public, optional patient JWT: Smart OPD Care Navigator
  *
  * Every error is answered with the contract shape { error: { code, message } }.
  */
@@ -100,6 +101,8 @@ function createApp() {
   });
 
   app.use('/api/auth', require('./routes/auth'));
+  // Patient AI assistant (public; a patient JWT unlocks token status and booking).
+  app.use('/api/ai-assistant', require('./routes/assistant'));
   // Public waiting-room board data (token numbers only): a TV opens /display without signing in.
   app.use('/api', require('./routes/operations'));
 

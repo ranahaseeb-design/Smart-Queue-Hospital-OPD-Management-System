@@ -87,6 +87,16 @@ These change how the system is presented, not what it does; each shows real data
   (share of held-out patients predicted within ±10 min), **peak hour today** (from the forecast)
   and **doctor utilization** (on-duty doctors with a patient now).
 - **Space** calls the next patient on the doctor console (as well as N).
+- **Smart OPD Care Navigator** (AI patient assistant; this one adds behaviour): a chat drawer
+  ("Ask Smart OPD AI") on the product page, sign-in page and Patient Portal. Claude
+  (`claude-opus-5-5`, Anthropic Messages API) answers with live tools: the patient's tokens, the
+  Eq. 6.3 branch ranking (Random Forest wait + haversine + congestion), symptom → department routing
+  (Cardiology, Dermatology, Pediatrics, ENT, Orthopedics, General Medicine), a booking proposal the
+  patient confirms (normal `POST /tokens`) and OPD timings from the doctor schedules plus the
+  documents to bring. English and Roman Urdu. Emergency red flags are fixed rules (Emergency Alert
+  card with Rescue 1122 / Edhi 115), never the model; it states it routes and does not diagnose.
+  Needs `ANTHROPIC_API_KEY` in `backend/.env`; without it the quick actions and symptom routing run
+  the same tools directly and the drawer shows "chat AI offline". Free-form chat needs the key.
 
 ## Not implemented
 

@@ -92,6 +92,19 @@ const config = {
   // Demo / kiosk tools: walk-in guest check-in (POST /auth/guest) and the queue load simulator
   // (POST /demo/load-queue). On by default outside production; set DEMO_TOOLS=false to disable.
   demoTools: bool(process.env.DEMO_TOOLS, nodeEnv !== 'production'),
+  // Smart OPD Care Navigator (patient AI assistant, POST /api/ai-assistant/chat). Claude credentials
+  // come from ANTHROPIC_API_KEY (or ANTHROPIC_AUTH_TOKEN); without them the assistant runs its quick
+  // actions on live data in offline mode.
+  assistant: {
+    enabled: bool(process.env.ASSISTANT_ENABLED, true),
+    model: (process.env.ASSISTANT_MODEL || 'claude-opus-5-5').trim(),
+    effort: (process.env.ASSISTANT_EFFORT || 'low').trim(),
+    maxTokens: Math.max(1024, int(process.env.ASSISTANT_MAX_TOKENS, 8000)),
+    timeoutMs: Math.max(5000, int(process.env.ASSISTANT_TIMEOUT_MS, 60000)),
+    // Per user (or per IP when signed out): messages per window.
+    rateLimit: Math.max(1, int(process.env.ASSISTANT_RATE_LIMIT, 30)),
+    rateWindowMs: Math.max(1000, int(process.env.ASSISTANT_RATE_WINDOW_MS, 10 * 60 * 1000)),
+  },
   jobsEnabled: bool(process.env.JOBS_ENABLED, nodeEnv !== 'test'),
   autoSeed: bool(process.env.AUTO_SEED, false),
   seedHistoryDays: Math.max(1, int(process.env.SEED_HISTORY_DAYS, 60)),

@@ -16,6 +16,7 @@ import { LOGIN_PORTALS, portalById } from '@staff/utils/loginPortals.js';
 import { destinationAfterLogin, saveSession } from '../utils/unifiedSession.js';
 import { safeReturnPath } from '../utils/navigation.js';
 import { useDemoTools } from '@staff/utils/demoMode.js';
+import SmartOPDAssistant from '../assistant/SmartOPDAssistant.jsx';
 import '@staff/styles/portal.css';
 
 // Development-only quick fill with the seed accounts (docs/API_CONTRACT.md). Removed from
@@ -498,6 +499,7 @@ export default function UnifiedLoginPage() {
           <DemoToolsSwitch />
         </div>
       </div>
+      <SmartOPDAssistant placement="public" />
     </main>
   );
 }

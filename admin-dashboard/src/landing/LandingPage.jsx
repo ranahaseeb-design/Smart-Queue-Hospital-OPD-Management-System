@@ -15,6 +15,7 @@ import ThemeToggle from '../components/ThemeToggle.jsx';
 import ProgressRing from '../components/ProgressRing.jsx';
 import { API_URL } from '../api/client.js';
 import { haversineKm } from '../patient/geo.js';
+import SmartOPDAssistant from '../assistant/SmartOPDAssistant.jsx';
 import './landing.css';
 
 const DEMO = { room: 'Room 1', doctor: 'Dr. Example (General Medicine)', first: 13, mine: 17, consult: 4 };
@@ -534,6 +535,7 @@ export default function LandingPage() {
           <Link to="/display">Lobby TV mode</Link>
         </nav>
       </footer>
+      <SmartOPDAssistant placement="public" />
     </div>
   );
 }

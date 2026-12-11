@@ -3,6 +3,7 @@
 // load-balancing recommendation from GET /recommendations with a one-click switch. "Get token"
 // issues a real OPD token (POST /tokens), which appears at once in the doctor's "My queue".
 import { useCallback, useEffect, useMemo, useState } from 'react';
+import { AskAiLink } from '../assistant/SmartOPDAssistant.jsx';
 import { Link, useNavigate } from 'react-router-dom';
 import { usePatient } from './PatientContext.jsx';
 import { errorText, papi } from './patientApi.js';
@@ -271,6 +272,7 @@ export default function BookingPage() {
 
           <section className="pt-card">
             <StepHeader n={2} title="Department" />
+            <AskAiLink className="pt-askai" />
             <div className="pt-chips" role="radiogroup" aria-label="Department">
               {specialties.map((s) => (
                 <button

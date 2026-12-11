@@ -180,6 +180,18 @@ a branch-routing card built from the real waits of all three branches, and a rol
 **Sign-in** shows live system status (uptime, waiting patients, rooms, active AI model) from the
 running system; when the server is down it says so instead of showing sample data.
 
+**Smart OPD Care Navigator** (AI patient assistant): the "Ask Smart OPD AI" button (bottom right
+of the product page, the sign-in page and the Patient Portal, plus "Need help choosing a department
+or branch? Ask AI" on Get token) opens a chat drawer in English or Roman Urdu with five quick
+actions: token status, the branch with the shortest wait (Random Forest prediction + haversine +
+live congestion), help choosing a department from symptoms, booking a token by chat (the patient
+confirms in the card) and OPD timings with the documents to bring. Emergency symptoms (chest pain
+spreading to the arm, breathing difficulty, stroke signs, …) always show a red Emergency Alert card
+with Rescue 1122 / Edhi 115 call buttons; it routes, it does not diagnose. The chat runs on Claude
+(`claude-opus-5-5`) through `POST /api/ai-assistant/chat` with live tools; put your own
+`ANTHROPIC_API_KEY` in `backend/.env` to turn it on. Without a key the drawer says "chat AI
+offline" and the quick actions and symptom routing still answer from the live queue and schedules.
+
 ## Demo accounts
 
 Development only, created by `npm run seed`. The Smart OPD Dashboard (<http://localhost:5174>)
@@ -210,10 +222,10 @@ them on with the switch under the role cards on the login page, or in the admin 
 
 | Component | Command | Suite |
 |---|---|---|
-| Backend | `cd backend && npm test` | 131 tests (node:test; integration tests use temporary MongoDB databases) |
+| Backend | `cd backend && npm test` | 146 tests (node:test; integration tests use temporary MongoDB databases) |
 | AI service | `cd ai-service && pytest` | 45 tests (mongomock) |
-| Staff screens (module) | `cd staff-dashboard && npx vitest run` | 96 tests |
-| Smart OPD Dashboard | `cd admin-dashboard && npx vitest run` | 131 tests |
+| Staff screens (module) | `cd staff-dashboard && npx vitest run` | 97 tests |
+| Smart OPD Dashboard | `cd admin-dashboard && npx vitest run` | 145 tests |
 | Patient app | `cd mobile_app && flutter test` | widget and model tests |
 
 ## Requirements coverage
@@ -239,7 +251,7 @@ them on with the switch under the role cards on the login page, or in the admin 
 - **Synthetic data.** The seed history is simulated and flagged `is_synthetic`. Model metrics on
   it only show that the pipeline works; they say nothing about real-world accuracy (Section 6.11).
 - **Not yet run:** the Flutter app compiles (`flutter analyze`, `flutter test`) but has not run on
-  a device. The backend (131 tests), the AI service (native Python 3.12, training and forecasts
+  a device. The backend (146 tests), the AI service (native Python 3.12, training and forecasts
   against the live database) and the Smart OPD Dashboard have been run against MongoDB 9.0.8 (`rs0`).
 - **Differences from the FYP document** are listed in [docs/IMPLEMENTATION_NOTES.md](docs/IMPLEMENTATION_NOTES.md).
 - **Database choice:** the FYP documentation (Section 3.8) specifies MySQL. This MERN version

@@ -18,6 +18,7 @@ import NotificationsPage from './NotificationsPage.jsx';
 import ProfilePage from './ProfilePage.jsx';
 import DemoDrawer from './DemoDrawer.jsx';
 import { useDemoTools } from '@staff/utils/demoMode.js';
+import SmartOPDAssistant from '../assistant/SmartOPDAssistant.jsx';
 import './patient.css';
 
 /** Patient nav link with the shared gliding pill (framer-motion layoutId). */
@@ -92,6 +93,7 @@ export default function PatientSection() {
           </Routes>
         </main>
         {demoOn && <DemoDrawer open={demoOpen} onClose={() => setDemoOpen(false)} />}
+        <SmartOPDAssistant placement="patient" />
       </div>
     </PatientProvider>
   );
