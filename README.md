@@ -191,7 +191,8 @@ with Rescue 1122 / Edhi 115 call buttons; it routes, it does not diagnose. The c
 (`claude-opus-5-5`) through `POST /api/ai-assistant/chat` with live tools; put your own
 `ANTHROPIC_API_KEY` in `backend/.env` to turn it on; with it the assistant also answers general
 questions. Without a key the drawer says "chat AI offline" and an offline engine still answers
-small talk ("how are you", greetings, thanks), questions about how Smart OPD works, doctors,
+small talk ("how are you", greetings, thanks), questions about how Smart OPD works, the wait at a
+named branch ("Model Town mein kitna wait hai?", distance from an area such as DHA), doctors,
 branches, departments, appointments, cancelling a token, the time, the quick actions and symptom
 routing, all from the live queue and schedules. Answers stream in word by word with a Stop button;
 each answer can be copied, read aloud, rated (thumbs up / down) or regenerated, questions can be
@@ -227,7 +228,7 @@ them on with the switch under the role cards on the login page, or in the admin 
 
 | Component | Command | Suite |
 |---|---|---|
-| Backend | `cd backend && npm test` | 152 tests (node:test; integration tests use temporary MongoDB databases) |
+| Backend | `cd backend && npm test` | 153 tests (node:test; integration tests use temporary MongoDB databases) |
 | AI service | `cd ai-service && pytest` | 45 tests (mongomock) |
 | Staff screens (module) | `cd staff-dashboard && npx vitest run` | 97 tests |
 | Smart OPD Dashboard | `cd admin-dashboard && npx vitest run` | 148 tests |
@@ -256,7 +257,7 @@ them on with the switch under the role cards on the login page, or in the admin 
 - **Synthetic data.** The seed history is simulated and flagged `is_synthetic`. Model metrics on
   it only show that the pipeline works; they say nothing about real-world accuracy (Section 6.11).
 - **Not yet run:** the Flutter app compiles (`flutter analyze`, `flutter test`) but has not run on
-  a device. The backend (152 tests), the AI service (native Python 3.12, training and forecasts
+  a device. The backend (153 tests), the AI service (native Python 3.12, training and forecasts
   against the live database) and the Smart OPD Dashboard have been run against MongoDB 9.0.8 (`rs0`).
 - **Differences from the FYP document** are listed in [docs/IMPLEMENTATION_NOTES.md](docs/IMPLEMENTATION_NOTES.md).
 - **Database choice:** the FYP documentation (Section 3.8) specifies MySQL. This MERN version

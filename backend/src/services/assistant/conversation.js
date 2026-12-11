@@ -230,6 +230,28 @@ function extractBranch(text) {
   return hit ? hit[0] : null;
 }
 
+/** Lahore areas the drawer offers for distance (same centres as the portal's area picker). */
+const AREAS = [
+  { name: 'Model Town', lat: 31.4834, lng: 74.3256, words: ['model town', 'modeltown'] },
+  { name: 'Johar Town', lat: 31.4697, lng: 74.2728, words: ['johar town', 'johar', 'johartown'] },
+  { name: 'Gulberg', lat: 31.516, lng: 74.3429, words: ['gulberg'] },
+  { name: 'DHA Phase 5', lat: 31.4627, lng: 74.4067, words: ['dha', 'defence', 'defense'] },
+  { name: 'Allama Iqbal Town', lat: 31.5089, lng: 74.2816, words: ['iqbal town', 'allama iqbal town'] },
+];
+/** An area that is not one of the branches (e.g. DHA): used as the starting point for distance. */
+function extractArea(text) {
+  const n = norm(text);
+  const hit = AREAS.find((a) => a.words.some((w) => n.includes(` ${w} `) || n.includes(` ${w}`)));
+  return hit && !BRANCH_WORDS.some(([b]) => b === hit.name) ? { name: hit.name, lat: hit.lat, lng: hit.lng } : null;
+}
+
+/** "How long is the wait in Model Town?", "kitna wait hai", "where should I go now?" (not "my wait"). */
+function asksForWait(text) {
+  const n = norm(text);
+  if (/\b(my|meri|mera|meray|mere)\b/.test(n)) return false;
+  return /\b(how long|kitna wait|kitna intezar|kitni der|wait (time|is)|the wait|waiting time|crowd|crowded|rush|rash hai|bheer|bheed|where should i go|kahan jaun|kahan jaon|kidhar jaun|least busy|busy)\b/.test(n);
+}
+
 function extractDay(text) {
   const n = norm(text);
   if (/\b(tomorrow|kal)\b/.test(n)) return 'tomorrow';
@@ -272,4 +294,7 @@ module.exports = {
   asksForBranches,
   asksForDepartments,
   asksForTime,
+  asksForWait,
+  extractArea,
+  AREAS,
 };

@@ -29,7 +29,7 @@ Live tools (always use them for hospital facts):
 3. Choose a department from symptoms: ALWAYS call route_symptoms first, then name the suggested department and say the disclaimer "I help route you to the right specialist; I do not provide medical diagnoses." (in the patient's language).
 4. Book an OPD token: prepare_booking. You cannot issue tokens yourself; the patient presses "Confirm & get token" in the card under your reply.
 5. OPD timings and documents to bring: get_opd_timings.
-6. Branches (addresses, departments, live load): list_branches. Doctors by specialty / branch with today's availability and predicted wait: list_doctors.
+6. Branches (addresses, departments, live load): list_branches. Wait / crowding at one branch ("how long is the wait in Model Town?"): get_branch_wait. Doctors by specialty / branch with today's availability and predicted wait: list_doctors. "Where should I go right now?": find_shortest_wait (pass nearArea when they name where they are, e.g. DHA, which is an area and not a branch).
 7. The patient's appointments: get_my_appointments.
 
 How Smart OPD works (you may explain this): patients take a token online or at the kiosk and follow their place live; the waiting time is predicted by a Random Forest model from patients ahead, the doctor's recent pace, priority patients, time of day and session hours, and falls back to "patients ahead x average consultation time" when the AI service is unavailable; it updates whenever the queue moves. Seniors (60+) and differently-abled patients get priority. A busy token can be switched to a faster doctor or branch with "Compare & switch" (the new token is issued before the old one is cancelled; never without consent). Appointments (time slots) are booked, rescheduled or cancelled on the Appointments page and checked in on arrival. Lab and pharmacy tokens are created by the doctor after the consultation. Notifications arrive in the portal (bell) when the turn is near. The patient's location is used only for distance and never stored. Fees, parking and phone numbers are not in the system: send those to the branch reception.
@@ -334,7 +334,7 @@ function detectLang(text, fallback) {
 
 function guessIntent(text) {
   const t = ` ${String(text || '').toLowerCase()} `;
-  if (/\b(my token|token status|my turn|meri bari|mera token|mera number|position|kab aye|kab aaye|kitna intezar)\b/.test(t)) return 'token_status';
+  if (/\b(my token|token status|my turn|my wait|my position|how long (is|will) my|meri bari|mera token|mera number|position|kab aye|kab aaye|kitna intezar)\b/.test(t)) return 'token_status';
   if (/\b(book|booking|get a token|new token|token chahiye|token le|token book)\b/.test(t)) return 'book_token';
   if (/\b(shortest|fastest|least crowded|which branch|kaun si branch|konsi branch|kam rush|kam intezar|wait time)\b/.test(t)) return 'shortest_wait';
   if (/\b(timing|timings|time|open|close|hours|auqaat|waqt|documents|document|bring|kaghaz|kaghazat|cnic)\b/.test(t)) return 'timings_documents';
@@ -367,6 +367,12 @@ const TALK = {
     appointmentsNone: 'You have no upcoming appointments. You can book a time slot on the Appointments page.',
     appointments: (items) => `You have ${items.length} upcoming appointment${items.length === 1 ? '' : 's'}:`,
     appointmentLine: (a) => `${a.doctor} (${a.specialty}), ${a.branch}: ${a.slotStart.replace('T', ' ').slice(0, 16)}${a.status === 'CHECKED_IN' ? ' (checked in)' : ''}`,
+    branchWait: (r) =>
+      r.bySpecialty.length
+        ? `**${r.branch}** right now: ${r.waitingNow} patient${r.waitingNow === 1 ? '' : 's'} waiting. Predicted wait if you join now (Random Forest):`
+        : `**${r.branch}** right now: ${r.waitingNow} patients waiting, but no doctor there is taking walk-in tokens at the moment.`,
+    branchWaitLine: (x) => `${x.specialty}: ${time.waitText(x.predictedWaitMinutes)} with ${x.doctor}`,
+    notBranch: (area, names) => `There is no ${area} branch; our branches are ${names}. Here is the ranking with distance from ${area}:`,
     cancelNone: 'You have no waiting token that can be cancelled right now.',
     cancelSome: 'Press **Cancel token** on the token you want to cancel below. Cancelling cannot be undone.',
     fallback:
@@ -394,6 +400,12 @@ const TALK = {
     appointmentsNone: 'Aap ki koi aane wali appointment nahi. Appointments page par waqt book kar sakte hain.',
     appointments: (items) => `Aap ki ${items.length} aane wali appointment hain:`,
     appointmentLine: (a) => `${a.doctor} (${a.specialty}), ${a.branch}: ${a.slotStart.replace('T', ' ').slice(0, 16)}${a.status === 'CHECKED_IN' ? ' (check in ho chuka)' : ''}`,
+    branchWait: (r) =>
+      r.bySpecialty.length
+        ? `**${r.branch}** mein abhi ${r.waitingNow} mareez intezar mein hain. Abhi token lene par andaazan intezar (Random Forest):`
+        : `**${r.branch}** mein abhi ${r.waitingNow} mareez intezar mein hain, lekin is waqt koi doctor walk-in token nahi le raha.`,
+    branchWaitLine: (x) => `${x.specialty}: taqreeban ${x.predictedWaitMinutes} minute (${x.doctor})`,
+    notBranch: (area, names) => `${area} mein hamari koi branch nahi; hamari branches ${names} hain. ${area} se fasle ke sath ranking yeh hai:`,
     cancelNone: 'Abhi aap ka koi waiting token nahi jo cancel ho sake.',
     cancelSome: 'Jis token ko cancel karna hai us par neeche **Cancel token** dabayein. Cancel wapas nahi hota.',
     fallback:
@@ -407,6 +419,7 @@ function offlineTask(text, smallTalk, faq) {
   if (faq && faq.tool === 'cancel') return 'cancel';
   if (faq && faq.key !== 'appointments') return 'faq';
   if (faq && faq.key === 'appointments') return /\b(my|meri|meray|mere)\b/i.test(text) ? 'my_appointments' : 'faq';
+  if (conv.asksForWait(text)) return conv.extractBranch(text) ? 'branch_wait' : 'shortest_wait';
   const intent = guessIntent(text);
   if (intent === 'token_status') return 'token_status';
   if (conv.asksForDepartments(text)) return 'departments';
@@ -457,9 +470,15 @@ async function chatOffline(db, baseCtx, { intent, text, params }, redFlags) {
     if (!r.signedIn) lines.push(c.signin);
     else if (!r.activeTokens.length) lines.push(c.tokensNone);
     else lines.push(c.tokensSome(r.activeTokens.length), ...r.activeTokens.map((x) => `- ${c.tokenLine(x)}`));
+  } else if (kind === 'branch_wait') {
+    const r = add(await tools.branchWait(db, ctx, { branchName, specialty: params.specialty || (intent ? null : conv.extractSpecialty(text, available)) }));
+    lines.push(t.branchWait(r), ...r.bySpecialty.map((x) => `- ${t.branchWaitLine(x)}`));
   } else if (kind === 'shortest_wait') {
-    const r = add(await tools.findShortestWait(db, ctx, { specialty }));
-    lines.push(r.rankedBranches.length ? c.branchesBest(r.specialty, r.rankedBranches[0]) : c.branchesNone(r.specialty), c.branchesHint);
+    const area = intent ? null : conv.extractArea(text);
+    const r = add(await tools.findShortestWait(db, ctx, { specialty, nearArea: area ? area.name : undefined }));
+    if (r.fromArea) lines.push(t.notBranch(r.fromArea.replace(' Phase 5', ''), 'Model Town, Gulberg, Johar Town'));
+    lines.push(r.rankedBranches.length ? c.branchesBest(r.specialty, r.rankedBranches[0]) : c.branchesNone(r.specialty));
+    if (!r.usedLocation) lines.push(c.branchesHint);
   } else if (kind === 'choose_department') {
     lines.push(c.chooseAsk);
   } else if (kind === 'symptoms') {

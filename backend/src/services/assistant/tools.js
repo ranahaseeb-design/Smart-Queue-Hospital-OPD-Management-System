@@ -14,6 +14,7 @@ const predictionService = require('../predictionService');
 const queueService = require('../queueService');
 const recommendationService = require('../recommendationService');
 const { routeSymptoms, DISCLAIMER, EMERGENCY_CONTACTS } = require('./symptomRouter');
+const { AREAS } = require('./conversation');
 
 const appointmentService = require('../appointmentService');
 const fb = require('../featureBuilder');
@@ -89,8 +90,12 @@ async function getMyTokens(db, ctx) {
 async function findShortestWait(db, ctx, input = {}) {
   const specialties = await availableSpecialties(db);
   const specialty = specialtyName(specialties, input.specialty) || DEFAULT_SPECIALTY;
-  const lat = ctx.location ? ctx.location.lat : null;
-  const lng = ctx.location ? ctx.location.lng : null;
+  // A named area (e.g. "DHA") is the starting point when the patient has not shared a location.
+  const wantedArea = input.nearArea ? String(input.nearArea).toLowerCase() : null;
+  const area = !ctx.location && wantedArea ? AREAS.find((a) => a.name.toLowerCase() === wantedArea || a.words.some((w) => wantedArea.includes(w))) || null : null;
+  const origin = ctx.location || area;
+  const lat = origin ? origin.lat : null;
+  const lng = origin ? origin.lng : null;
   const rec = await recommendationService.recommend(db, { specialty, lat, lng, user: ctx.user || null }, ctx.now);
   const items = rec.items.map((i, idx) => ({
     rank: idx + 1,
@@ -112,10 +117,11 @@ async function findShortestWait(db, ctx, input = {}) {
       weights: rec.weights,
       rankedBranches: items,
       predictionEngine: engine,
+      fromArea: area ? area.name : null,
       note: items.length ? 'Rank 1 is the recommendation (lowest score).' : 'No doctor of this specialty is accepting patients right now.',
       availableSpecialties: specialties,
     },
-    card: { type: 'branches', specialty: rec.specialty, usedLocation: lat !== null, items, engine, specialties },
+    card: { type: 'branches', specialty: rec.specialty, usedLocation: lat !== null, fromArea: area ? area.name : null, items, engine, specialties },
   };
 }
 
@@ -389,6 +395,36 @@ async function listDoctors(db, ctx, input = {}) {
   };
 }
 
+// ---- 7b. Wait at one branch: live load + the shortest predicted wait per specialty ---------------
+async function branchWait(db, ctx, input = {}) {
+  const branches = await Branch.find({ status: 'ACTIVE' }, { name: 1 }).sort({ _id: 1 }).session(sess(db)).lean();
+  const wanted = String(input.branchName || '').toLowerCase();
+  const branch = branches.find((b) => b.name.toLowerCase() === wanted) || branches.find((b) => wanted && (b.name.toLowerCase().includes(wanted) || wanted.includes(b.name.toLowerCase())));
+  if (!branch) {
+    return {
+      result: { found: false, branches: branches.map((b) => b.name), message: `There is no branch called "${input.branchName || ''}". Branches: ${branches.map((b) => b.name).join(', ')}.` },
+      card: null,
+    };
+  }
+  const depts = await Department.find({ branch_id: branch._id, is_active: true }, { _id: 1 }).session(sess(db)).lean();
+  let waitingNow = 0;
+  for (const d of depts) waitingNow += (await queueService.departmentCongestion(db, d._id, ctx.now)).waiting;
+  const { result, card } = await listDoctors(db, ctx, { branchName: branch.name, specialty: input.specialty });
+  const best = new Map();
+  for (const d of result.doctors) {
+    if (!d.acceptingNow || d.predictedWaitMinutes === null) continue;
+    const cur = best.get(d.specialty);
+    if (!cur || d.predictedWaitMinutes < cur.predictedWaitMinutes) best.set(d.specialty, d);
+  }
+  const bySpecialty = [...best.values()]
+    .sort((a, b) => a.specialty.localeCompare(b.specialty))
+    .map((d) => ({ specialty: d.specialty, doctor: d.name, predictedWaitMinutes: d.predictedWaitMinutes, queueLength: d.queueLength }));
+  return {
+    result: { found: true, branch: branch.name, waitingNow, bySpecialty, note: 'predictedWaitMinutes = Random Forest wait for a patient joining that doctor now.' },
+    card: { ...card, branchName: branch.name, waitingNow },
+  };
+}
+
 // ---- 8. The patient's appointments ------------------------------------------------------------------
 async function getMyAppointments(db, ctx) {
   const gate = requirePatient(ctx, ctx.lang);
@@ -450,10 +486,26 @@ const TOOL_DEFS = [
       type: 'object',
       properties: {
         specialty: { type: 'string', description: 'Specialty name, e.g. "General Medicine", "Cardiology", "Dermatology", "Pediatrics", "ENT", "Orthopedics".' },
+        nearArea: { type: 'string', description: 'Optional Lahore area the patient is in, used for distance when no location was shared: "DHA Phase 5", "Allama Iqbal Town", "Model Town", "Gulberg" or "Johar Town". DHA is an area, not a branch.' },
       },
       additionalProperties: false,
     },
     run: (db, ctx, input) => findShortestWait(db, ctx, input),
+  },
+  {
+    name: 'get_branch_wait',
+    description:
+      'Live wait at ONE branch: patients waiting there now and, per specialty, the shortest Random Forest predicted wait for a patient joining now (with the doctor). Use for "how long is the wait in Model Town", "Gulberg mein kitna rush hai". Returns found:false for a name that is not a branch (e.g. DHA is an area, not a branch).',
+    input_schema: {
+      type: 'object',
+      properties: {
+        branchName: { type: 'string', description: 'Branch name: "Model Town", "Gulberg" or "Johar Town".' },
+        specialty: { type: 'string', description: 'Optional specialty filter.' },
+      },
+      required: ['branchName'],
+      additionalProperties: false,
+    },
+    run: (db, ctx, input) => branchWait(db, ctx, input),
   },
   {
     name: 'route_symptoms',
@@ -578,6 +630,7 @@ module.exports = {
   getOpdTimings,
   listBranches,
   listDoctors,
+  branchWait,
   getMyAppointments,
   prepareCancel,
   resolveDay,

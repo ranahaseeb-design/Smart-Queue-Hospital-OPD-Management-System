@@ -223,6 +223,8 @@ function BranchesCard({ card, lang, act, busy, location }) {
       )}
       {location ? (
         <p className="sa-card-muted"><MapPin size={12} aria-hidden="true" /> {lang === 'ur' ? `Fasla ${location.label} se` : `Distance from ${location.label}`} · <button type="button" className="sa-linkbtn" onClick={() => setPicking((v) => !v)}>{lang === 'ur' ? 'badlein' : 'change'}</button></p>
+      ) : card.fromArea && !picking ? (
+        <p className="sa-card-muted"><MapPin size={12} aria-hidden="true" /> {lang === 'ur' ? `Fasla ${card.fromArea} se` : `Distance from ${card.fromArea}`} · <button type="button" className="sa-linkbtn" onClick={() => setPicking(true)}>{lang === 'ur' ? 'badlein' : 'change'}</button></p>
       ) : !picking ? (
         <button type="button" className="sa-linkbtn" onClick={() => setPicking(true)}><MapPin size={12} aria-hidden="true" /> {lang === 'ur' ? 'Fasla bhi dekhein' : 'Add distance (use my location)'}</button>
       ) : null}

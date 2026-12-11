@@ -285,6 +285,35 @@ test('offline: appointments and cancel need sign-in; a patient gets a cancel car
   assert.equal((await ctx.api.get('/tokens/active', p.token)).body[0].status, 'WAITING');
 });
 
+test('offline: wait at a named branch, "where should I go" and an area that is not a branch (DHA)', async () => {
+  const mt = await chat(ask('Model Town mein kitna wait hai?'));
+  assert.equal(mt.body.topic, 'branch_wait');
+  assert.equal(mt.body.lang, 'ur');
+  const card = mt.body.cards.find((c) => c.type === 'doctors');
+  assert.equal(card.branchName, 'Model Town');
+  assert.ok(Number.isInteger(card.waitingNow));
+  assert.ok(card.items.every((d) => d.branchName === 'Model Town'));
+  assert.match(mt.body.reply, /Random Forest/);
+
+  const derm = await chat(ask('How long is the wait in Gulberg for dermatology?'));
+  assert.ok(derm.body.cards[0].items.every((d) => d.specialty === 'Dermatology' && d.branchName === 'Gulberg'));
+
+  const go = await chat(ask('Where should I go right now?'));
+  assert.equal(go.body.topic, 'shortest_wait');
+  assert.equal(go.body.cards.find((c) => c.type === 'branches').usedLocation, false);
+
+  const dha = await chat(ask("I'm in DHA, where should I go for ENT?"));
+  const bc = dha.body.cards.find((c) => c.type === 'branches');
+  assert.equal(bc.specialty, 'ENT');
+  assert.equal(bc.fromArea, 'DHA Phase 5');
+  assert.ok(bc.items.every((i) => typeof i.distanceKm === 'number'));
+  assert.match(dha.body.reply, /There is no DHA branch/);
+  assert.doesNotMatch(dha.body.reply, /share your location/);
+
+  // "my wait" is about the patient's own token, not a branch.
+  assert.equal((await chat(ask('how long is my wait'))).body.topic, 'token_status');
+});
+
 test('stream: the offline answer arrives as Server-Sent Events whose deltas add up to the reply', async () => {
   const res = await ctx.api.post('/ai-assistant/chat/stream', null, ask('how are you'));
   assert.equal(res.status, 200);
@@ -390,7 +419,7 @@ test('ai: Claude calls a live tool, gets its JSON result and the card reaches th
   assert.equal(first.fallbacks, 'default');
   assert.deepEqual(
     first.tools.map((t) => t.name).sort(),
-    ['find_shortest_wait', 'get_my_appointments', 'get_my_tokens', 'get_opd_timings', 'list_branches', 'list_doctors', 'prepare_booking', 'prepare_cancel', 'route_symptoms']
+    ['find_shortest_wait', 'get_branch_wait', 'get_my_appointments', 'get_my_tokens', 'get_opd_timings', 'list_branches', 'list_doctors', 'prepare_booking', 'prepare_cancel', 'route_symptoms']
   );
   assert.match(first.system, /Care Navigator/);
   const ctxMsg = first.messages[first.messages.length - 1];
@@ -484,6 +513,6 @@ test('ai stream: text deltas, tool and card events arrive live; tools are sent w
   assert.equal(done.data.reply, 'Let me check the doctors.\n\nCardiology doctors are below.');
   assert.equal(events.filter((e) => e.event === 'delta').map((e) => e.data.text).join(''), done.data.reply);
   assert.ok(client.calls[0].tools.every((t) => t.eager_input_streaming === true));
-  assert.equal(client.calls[0].tools.length, 9);
+  assert.equal(client.calls[0].tools.length, 10);
   assert.doesNotMatch(assistant.SYSTEM_PROMPT, /Stay on hospital OPD topics/);
 });
