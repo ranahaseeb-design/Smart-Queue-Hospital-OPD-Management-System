@@ -9,6 +9,7 @@ import { lazy, Suspense, useEffect, useRef } from 'react';
 import { Navigate, useLocation } from 'react-router-dom';
 import { setKeyPrefix } from '@staff/utils/storage.js';
 import UnifiedLoginPage from './pages/UnifiedLoginPage.jsx';
+import SmartOpdAnimatedLogo from '@staff/components/SmartOpdAnimatedLogo.jsx';
 import {
   SESSION_KEYS,
   activeSession,
@@ -45,9 +46,9 @@ const SECTIONS = { admin: AdminSection, staff: StaffSection, patient: PatientSec
 
 function SectionLoading() {
   return (
-    <div className="portal-loading" role="status" aria-live="polite">
-      <span className="portal-loading-dot" aria-hidden="true" />
-      Loading your dashboard…
+    <div className="portal-loading portal-loading--brand" role="status" aria-live="polite">
+      <SmartOpdAnimatedLogo size={88} />
+      <span className="portal-loading-text">Loading your dashboard…</span>
     </div>
   );
 }

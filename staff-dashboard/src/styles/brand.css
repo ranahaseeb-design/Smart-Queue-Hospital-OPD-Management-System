@@ -169,3 +169,16 @@ h1, h2, h3,
 .brand-mark { width: 40px !important; height: 40px !important; border-radius: 11px; }
 .pt-brand-mark { width: 42px !important; height: 42px !important; border-radius: 11px; }
 .dp-mark { padding: 4px !important; border-radius: 1rem; }
+
+/* ---- Animated logo (components/SmartOpdAnimatedLogo.jsx) — for dark surfaces ---- */
+.sol { display: inline-flex; align-items: center; gap: 12px; color: #f8fafc; }
+.sol-mark { position: relative; display: inline-grid; place-items: center; flex: none; cursor: pointer; }
+.sol-svg { width: 100%; height: 100%; overflow: visible; }
+/* Ripple at the pointer node on hover / click (pointer sits at ~75% / 72% of the mark). */
+.sol-hover-ripple { position: absolute; left: 75%; top: 72%; width: 40%; height: 40%; margin: -20% 0 0 -20%; border-radius: 50%; border: 2px solid #38bdf8; pointer-events: none; }
+.sol-text { display: inline-flex; align-items: center; font-family: var(--font-display); font-weight: 800; letter-spacing: -0.02em; font-size: 1.3rem; text-shadow: 0 0 18px rgba(99, 102, 241, 0.45); }
+.sol-text > span:not(.sol-live) { display: inline-block; }
+.sol-live { display: inline-flex; align-items: center; gap: 6px; margin-left: 12px; padding: 3px 9px; border-radius: 999px; background: rgba(56, 189, 248, 0.12); border: 1px solid rgba(56, 189, 248, 0.35); color: #7dd3fc; font-family: var(--font-mono); font-size: 0.7rem; font-weight: 700; letter-spacing: 0.08em; text-shadow: none; }
+.sol-live-dot { width: 7px; height: 7px; border-radius: 50%; background: #38bdf8; box-shadow: 0 0 0 3px rgba(56, 189, 248, 0.2); animation: sol-breathe 2s ease-in-out infinite; }
+@keyframes sol-breathe { 50% { opacity: 0.35; transform: scale(0.85); } }
+@media (prefers-reduced-motion: reduce) { .sol-live-dot { animation: none; } }

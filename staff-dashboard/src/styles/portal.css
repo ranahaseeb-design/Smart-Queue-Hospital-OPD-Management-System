@@ -870,3 +870,9 @@ body:has(.portal-loading) {
 }
 /* 16px text in inputs stops phones from zooming the page when a field is focused. */
 @media (max-width: 900px) { .portal-input { font-size: 16px; } }
+
+/* Branded loading screen: dark obsidian with the animated logo (SmartOpdAnimatedLogo). */
+.portal-loading--brand { flex-direction: column; gap: var(--space-5); background: radial-gradient(60% 50% at 50% 40%, rgba(99, 102, 241, 0.22), transparent 70%), #080d16; color: #a1a1aa; }
+.portal-loading--brand .sol-text { font-size: 1.8rem; }
+.portal-loading-text { font-size: var(--text-sm); letter-spacing: 0.02em; }
+.portal-aside-logo .sol-text { font-size: 1.35rem; }
