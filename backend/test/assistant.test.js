@@ -211,6 +211,117 @@ test('rate limit: too many messages from one visitor -> 429', async () => {
 });
 
 // ---- Claude engine (fake client) -----------------------------------------------------------------
+test('offline conversation: small talk, greetings with a task, FAQ, time and a helpful fallback', async () => {
+  const how = await chat(ask('how are you?'));
+  assert.equal(how.status, 200);
+  assert.equal(how.body.topic, 'small_talk');
+  assert.match(how.body.reply, /doing well/);
+  assert.doesNotMatch(how.body.reply, /offline right now/);
+
+  const ur = await chat(ask('aap kaise ho'));
+  assert.equal(ur.body.lang, 'ur');
+  assert.match(ur.body.reply, /theek hoon/);
+
+  const mixed = await chat(ask('hi, which branch has the shortest wait for ENT?'));
+  assert.equal(mixed.body.topic, 'shortest_wait');
+  assert.match(mixed.body.reply, /^Hello!/);
+  assert.equal(mixed.body.cards.find((c) => c.type === 'branches').specialty, 'ENT');
+
+  const faq = await chat(ask('How is the waiting time calculated?'));
+  assert.equal(faq.body.topic, 'faq');
+  assert.match(faq.body.reply, /Random Forest/);
+
+  const fee = await chat(ask('how much is the consultation fee'));
+  assert.match(fee.body.reply, /front desk/);
+
+  const clock = await chat(ask('what time is it'));
+  assert.equal(clock.body.topic, 'time');
+  assert.match(clock.body.reply, /\*\*10:00\*\*/); // the test clock is fixed at 10:00
+
+  const thanks = await chat(ask('thank you!'));
+  assert.match(thanks.body.reply, /welcome/);
+
+  const other = await chat(ask('what is the capital of France'));
+  assert.equal(other.body.topic, 'unknown');
+  assert.match(other.body.reply, /shortest wait/);
+});
+
+test('offline: doctors, branches and departments questions are answered from live data', async () => {
+  const docs = await chat(ask('is there a dermatologist in Johar Town?'));
+  assert.equal(docs.body.topic, 'doctors');
+  const card = docs.body.cards.find((c) => c.type === 'doctors');
+  assert.equal(card.specialty, 'Dermatology');
+  assert.ok(card.items.length >= 1);
+  assert.ok(card.items.every((d) => d.specialty === 'Dermatology' && d.branchName === 'Johar Town'));
+  assert.ok(card.items.filter((d) => d.acceptingNow).every((d) => Number.isFinite(d.predictedWaitMinutes)));
+
+  const branches = await chat(ask('where are your branches?'));
+  const bl = branches.body.cards.find((c) => c.type === 'branchlist');
+  assert.equal(bl.items.length, 3);
+  assert.ok(bl.items.every((b) => b.address && b.specialties.length && Number.isInteger(b.waitingNow) && b.distanceKm === null));
+
+  const depts = await chat(ask('what departments do you have'));
+  const sc = depts.body.cards.find((c) => c.type === 'specialties');
+  assert.ok(sc.items.includes('Cardiology') && sc.items.includes('Pediatrics'));
+});
+
+test('offline: appointments and cancel need sign-in; a patient gets a cancel card for a waiting token', async () => {
+  const anon = await chat(ask('cancel my token'));
+  assert.equal(anon.body.topic, 'cancel');
+  assert.equal(anon.body.cards.length, 0);
+  assert.match(anon.body.reply, /Cancel token/);
+
+  const p = await ctx.newPatient();
+  const none = await chat(ask('show my appointments'), p.token);
+  assert.deepEqual(none.body.cards.find((c) => c.type === 'appointments').items, []);
+
+  const doctors = await ctx.api.get('/departments/1/doctors', p.token);
+  const doctor = doctors.body.find((d) => d.acceptingNow);
+  const issued = await ctx.api.post('/tokens', p.token, { doctorId: doctor.id });
+  const res = await chat(ask('I want to cancel my token'), p.token);
+  const cc = res.body.cards.find((c) => c.type === 'cancel');
+  assert.deepEqual(cc.items.map((i) => i.id), [issued.body.id]);
+  // The assistant only proposes: the token is still waiting until the patient presses Cancel.
+  assert.equal((await ctx.api.get('/tokens/active', p.token)).body[0].status, 'WAITING');
+});
+
+test('stream: the offline answer arrives as Server-Sent Events whose deltas add up to the reply', async () => {
+  const res = await ctx.api.post('/ai-assistant/chat/stream', null, ask('how are you'));
+  assert.equal(res.status, 200);
+  assert.match(res.headers['content-type'], /text\/event-stream/);
+  const events = res.text.split('\n\n').filter(Boolean).map((e) => {
+    const [ev, data] = e.split('\n');
+    return { event: ev.slice(7), data: JSON.parse(data.slice(6)) };
+  });
+  const done = events.find((e) => e.event === 'done');
+  assert.ok(done, 'done event');
+  assert.equal(events.at(-1).event, 'done');
+  assert.equal(events.filter((e) => e.event === 'delta').map((e) => e.data.text).join(''), done.data.reply);
+  assert.equal(done.data.topic, 'small_talk');
+  // Validation errors are still plain JSON 400s.
+  assert.equal((await ctx.api.post('/ai-assistant/chat/stream', null, {})).status, 400);
+});
+
+test('feedback: thumbs up / down are stored; admins read the summary', async () => {
+  const up = await ctx.api.post('/ai-assistant/feedback', null, { rating: 'up', question: 'how are you', reply: 'Fine', mode: 'offline', topic: 'small_talk' });
+  assert.equal(up.status, 201);
+  const p = await ctx.newPatient();
+  const down = await ctx.api.post('/ai-assistant/feedback', p.token, { rating: 'down', question: 'fees?', reply: 'Ask the desk', comment: 'wanted the fee', lang: 'en' });
+  assert.equal(down.status, 201);
+  const row = await ctx.models.AssistantFeedback.findById(down.body.id).lean();
+  assert.equal(row.rating, 'DOWN');
+  assert.equal(row.user_id, p.user.id);
+  assert.equal((await ctx.api.post('/ai-assistant/feedback', null, { rating: 'meh' })).status, 400);
+  assert.equal((await ctx.api.post('/ai-assistant/feedback', null, { rating: 'up', comment: 'x'.repeat(501) })).status, 400);
+
+  assert.equal((await ctx.api.get('/ai-assistant/feedback/summary')).status, 401);
+  assert.equal((await ctx.api.get('/ai-assistant/feedback/summary', p.token)).status, 403);
+  const sum = await ctx.api.get('/ai-assistant/feedback/summary', await ctx.login('admin'));
+  assert.equal(sum.status, 200);
+  assert.ok(sum.body.up >= 1 && sum.body.down >= 1);
+  assert.equal(sum.body.recentDown[0].comment, 'wanted the fee');
+});
+
 function fakeClient(script) {
   const calls = [];
   return {
@@ -222,6 +333,26 @@ function fakeClient(script) {
           const next = script.shift();
           if (next instanceof Error) throw next;
           return next(params);
+        },
+        // Streaming: text blocks are emitted in small pieces through on('text'), like the SDK.
+        stream: (params) => {
+          calls.push(JSON.parse(JSON.stringify(params)));
+          const next = script.shift();
+          const handlers = [];
+          return {
+            on(event, cb) {
+              if (event === 'text') handlers.push(cb);
+              return this;
+            },
+            async finalMessage() {
+              if (next instanceof Error) throw next;
+              const msg = next(params);
+              for (const b of msg.content) {
+                if (b.type === 'text') for (const piece of b.text.match(/[\s\S]{1,6}/g) || []) handlers.forEach((h) => h(piece));
+              }
+              return msg;
+            },
+          };
         },
       },
     },
@@ -259,7 +390,7 @@ test('ai: Claude calls a live tool, gets its JSON result and the card reaches th
   assert.equal(first.fallbacks, 'default');
   assert.deepEqual(
     first.tools.map((t) => t.name).sort(),
-    ['find_shortest_wait', 'get_my_tokens', 'get_opd_timings', 'prepare_booking', 'route_symptoms']
+    ['find_shortest_wait', 'get_my_appointments', 'get_my_tokens', 'get_opd_timings', 'list_branches', 'list_doctors', 'prepare_booking', 'prepare_cancel', 'route_symptoms']
   );
   assert.match(first.system, /Care Navigator/);
   const ctxMsg = first.messages[first.messages.length - 1];
@@ -322,4 +453,37 @@ test('ai: when Claude rejects the key the same request is answered offline and C
   // While cooling down Claude is not called again.
   await chat(ask('Hospital timings', { intent: 'timings_documents' }));
   assert.equal(client.calls.length, 1);
+});
+
+test('ai stream: text deltas, tool and card events arrive live; tools are sent with eager input streaming', async () => {
+  const client = fakeClient([
+    () => ({
+      model: 'claude-opus-5-5',
+      stop_reason: 'tool_use',
+      usage: {},
+      content: [
+        { type: 'text', text: 'Let me check the doctors.' },
+        { type: 'tool_use', id: 'tu_1', name: 'list_doctors', input: { specialty: 'Cardiology' } },
+      ],
+    }),
+    () => ({ model: 'claude-opus-5-5', stop_reason: 'end_turn', usage: {}, content: [{ type: 'text', text: 'Cardiology doctors are below.' }] }),
+  ]);
+  assistant.setClient(client);
+  const res = await ctx.api.post('/ai-assistant/chat/stream', null, ask('which cardiologists do you have?'));
+  const events = res.text.split('\n\n').filter(Boolean).map((e) => {
+    const [ev, data] = e.split('\n');
+    return { event: ev.slice(7), data: JSON.parse(data.slice(6)) };
+  });
+  const kinds = events.map((e) => e.event);
+  assert.ok(kinds.indexOf('tool') > kinds.indexOf('delta'), 'text streamed before the tool ran');
+  assert.equal(events.find((e) => e.event === 'tool').data.name, 'list_doctors');
+  assert.equal(events.find((e) => e.event === 'card').data.type, 'doctors');
+  const done = events.at(-1);
+  assert.equal(done.event, 'done');
+  assert.equal(done.data.mode, 'ai');
+  assert.equal(done.data.reply, 'Let me check the doctors.\n\nCardiology doctors are below.');
+  assert.equal(events.filter((e) => e.event === 'delta').map((e) => e.data.text).join(''), done.data.reply);
+  assert.ok(client.calls[0].tools.every((t) => t.eager_input_streaming === true));
+  assert.equal(client.calls[0].tools.length, 9);
+  assert.doesNotMatch(assistant.SYSTEM_PROMPT, /Stay on hospital OPD topics/);
 });

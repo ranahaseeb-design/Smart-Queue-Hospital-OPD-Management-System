@@ -19,7 +19,7 @@ const findIndex = (Model, fields) =>
 test('every collection of the design has a model with the snake_case collection name', () => {
   const names = models.ALL_MODELS.map((m) => m.collection.collectionName).sort();
   assert.deepEqual(names, [
-    'appointments', 'branches', 'counters', 'departments', 'doctor_schedules', 'doctors', 'feedback', 'forecasts',
+    'appointments', 'assistant_feedback', 'branches', 'counters', 'departments', 'doctor_schedules', 'doctors', 'feedback', 'forecasts',
     'model_versions', 'notifications', 'queue_events', 'service_points', 'settings', 'staff_assignments', 'tokens',
     'users', 'visits', 'wait_predictions',
   ]);

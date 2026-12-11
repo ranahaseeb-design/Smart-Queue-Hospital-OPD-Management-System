@@ -105,8 +105,17 @@
   overflow: hidden;
   transform-origin: bottom right;
 }
+.sa-drawer.is-wide {
+  width: min(620px, calc(100vw - 40px));
+  height: min(880px, calc(100vh - 40px));
+  height: min(880px, calc(100dvh - 40px));
+}
 @media (max-width: 520px) {
-  .sa-drawer {
+  .sa-hide-phone {
+    display: none;
+  }
+  .sa-drawer,
+  .sa-drawer.is-wide {
     inset: 0;
     width: auto;
     height: 100%;
@@ -940,7 +949,187 @@
   text-align: center;
 }
 
+/* ---- streaming, message tools, voice, jump-to-latest ---- */
+.sa-caret {
+  display: inline-block;
+  width: 7px;
+  height: 1em;
+  margin-left: 2px;
+  vertical-align: -2px;
+  border-radius: 2px;
+  background: var(--color-ai);
+  animation: sa-blink 0.9s steps(2, start) infinite;
+}
+.sa-bubble.is-streaming > p:last-of-type {
+  display: inline;
+}
+@keyframes sa-blink {
+  to { visibility: hidden; }
+}
+.sa-tools {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  margin-top: -2px;
+  color: var(--color-text-muted);
+}
+.sa-time {
+  font: 500 10.5px / 1 var(--font-mono);
+  color: var(--color-text-subtle, var(--color-text-muted));
+  margin-right: 4px;
+}
+.sa-time--user {
+  margin: -4px 2px 0 0;
+}
+.sa-tool {
+  display: grid;
+  place-items: center;
+  width: 28px;
+  height: 28px;
+  border: 0;
+  border-radius: 8px;
+  background: transparent;
+  color: inherit;
+  cursor: pointer;
+  transition: background var(--duration-fast) ease, color var(--duration-fast) ease;
+}
+.sa-tool:hover:not(:disabled) {
+  background: var(--color-surface-sunken);
+  color: var(--color-text);
+}
+.sa-tool.is-on {
+  color: var(--color-primary);
+  background: var(--color-primary-soft);
+}
+.sa-tool:disabled:not(.is-on) {
+  opacity: 0.35;
+  cursor: default;
+}
+.sa-tool:focus-visible,
+.sa-mic:focus-visible,
+.sa-jump:focus-visible {
+  outline: 2px solid var(--color-primary);
+  outline-offset: 2px;
+}
+.sa-mic {
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 40px;
+  height: 40px;
+  border: 1px solid var(--color-border);
+  border-radius: 12px;
+  background: var(--color-surface);
+  color: var(--color-text-muted);
+  cursor: pointer;
+}
+.sa-mic:hover:not(:disabled) {
+  color: var(--color-primary);
+  border-color: var(--color-primary);
+}
+.sa-mic.is-on {
+  color: #fff;
+  background: var(--color-ai);
+  border-color: var(--color-ai);
+  animation: sa-mic-pulse 1.4s ease-out infinite;
+}
+@keyframes sa-mic-pulse {
+  0% { box-shadow: 0 0 0 0 color-mix(in srgb, var(--color-ai) 45%, transparent); }
+  100% { box-shadow: 0 0 0 10px transparent; }
+}
+.sa-send--stop {
+  background: var(--color-text);
+  color: var(--color-surface);
+}
+.sa-send--stop:hover {
+  background: var(--color-text-muted);
+}
+.sa-count {
+  align-self: center;
+  font: 500 10.5px / 1 var(--font-mono);
+  color: var(--color-text-muted);
+}
+.sa-jump {
+  position: absolute;
+  left: 50%;
+  bottom: 96px;
+  translate: -50% 0;
+  display: grid;
+  place-items: center;
+  width: 34px;
+  height: 34px;
+  border: 1px solid var(--color-border);
+  border-radius: 50%;
+  background: var(--color-surface);
+  color: var(--color-text);
+  box-shadow: var(--shadow-md, var(--shadow-lg));
+  cursor: pointer;
+  z-index: 2;
+}
+
+/* ---- branch list, doctors, appointments, cancel cards ---- */
+.sa-branch {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  padding: 9px;
+  border-radius: 11px;
+  background: var(--color-surface-sunken);
+}
+.sa-branch b {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+}
+.sa-branch small {
+  color: var(--color-text-muted);
+  font-size: 11.5px;
+}
+.sa-doctors {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  max-height: 300px;
+  overflow-y: auto;
+}
+.sa-doctors li {
+  display: grid;
+  grid-template-columns: 1fr auto auto;
+  align-items: center;
+  gap: 8px;
+  padding: 8px;
+  border-radius: 11px;
+  background: var(--color-surface-sunken);
+}
+.sa-muted-line {
+  font-style: italic;
+}
+.sa-confirm {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  font-size: 12.5px;
+}
+.sa-confirm > span {
+  flex-basis: 100%;
+}
+.sa-card-error {
+  margin: 0;
+  font-size: 12px;
+  color: var(--rose-600, var(--color-signal-text));
+}
+.sa-chip--cancelled {
+  background: var(--color-surface);
+  color: var(--color-text-muted);
+}
+
 @media (prefers-reduced-motion: reduce) {
+  .sa-caret,
+  .sa-mic.is-on,
   .sa-live-ring,
   .sa-badge-dot,
   .sa-typing span,

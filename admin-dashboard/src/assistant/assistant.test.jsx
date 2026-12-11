@@ -4,7 +4,7 @@
 import { describe, expect, it, vi, afterEach } from 'vitest';
 import { render, screen, fireEvent, cleanup, waitFor } from '@testing-library/react';
 import { MemoryRouter } from 'react-router-dom';
-import { QUICK_ACTIONS, UI_TEXT, engineLabel, historyForServer, parseReply, waitLabel } from './format.js';
+import { QUICK_ACTIONS, UI_TEXT, clockTime, engineLabel, historyForServer, parseReply, parseSse, plainText, waitLabel } from './format.js';
 import SmartOPDAssistant, { AskAiLink } from './SmartOPDAssistant.jsx';
 
 afterEach(() => {
@@ -60,6 +60,23 @@ describe('conversation sent to the server', () => {
   });
 });
 
+describe('streaming helpers', () => {
+  it('parses Server-Sent Events and keeps an incomplete tail for the next chunk', () => {
+    const { events, rest } = parseSse('event: delta\ndata: {"text":"Hel"}\n\nevent: tool\ndata: {"name":"list_doctors"}\n\nevent: delta\ndata: {"te');
+    expect(events).toEqual([
+      { event: 'delta', data: { text: 'Hel' } },
+      { event: 'tool', data: { name: 'list_doctors' } },
+    ]);
+    expect(rest).toBe('event: delta\ndata: {"te');
+  });
+
+  it('plain text for copy / read aloud and clock time stamps', () => {
+    expect(plainText('Best: **Gulberg**, *Cancel token*')).toBe('Best: Gulberg, Cancel token');
+    expect(clockTime(new Date(2026, 11, 11, 9, 5).getTime())).toBe('09:05');
+    expect(clockTime(null)).toBe('');
+  });
+});
+
 describe('quick actions', () => {
   it('has the five capabilities with English and Roman Urdu labels', () => {
     expect(QUICK_ACTIONS.map((q) => q.intent)).toEqual(['token_status', 'shortest_wait', 'choose_department', 'book_token', 'timings_documents']);
@@ -111,10 +128,58 @@ describe('launcher', () => {
     );
     fireEvent.click(screen.getByRole('button', { name: /Need help choosing a department or branch\? Ask AI/ }));
     expect(await screen.findByText('Tell me your symptoms in a sentence.')).toBeTruthy();
-    const chatCall = fetchSpy.mock.calls.find(([url]) => String(url).endsWith('/ai-assistant/chat'));
+    const chatCall = fetchSpy.mock.calls.find(([url]) => String(url).endsWith('/ai-assistant/chat/stream'));
     const body = JSON.parse(chatCall[1].body);
     expect(body.intent).toBe('choose_department');
     expect(body.messages).toEqual([{ role: 'user', content: 'Help me choose a department' }]);
     await waitFor(() => expect(screen.getByRole('button', { name: /Clear chat/ }).disabled).toBe(false));
+  });
+
+  it('streams a typed answer, then offers copy, feedback and regenerate', async () => {
+    const sse = (events) =>
+      new Response(
+        new ReadableStream({
+          start(controller) {
+            const enc = new TextEncoder();
+            for (const [event, data] of events) controller.enqueue(enc.encode(`event: ${event}\ndata: ${JSON.stringify(data)}\n\n`));
+            controller.close();
+          },
+        }),
+        { status: 200, headers: { 'content-type': 'text/event-stream' } }
+      );
+    const reply = "I'm doing well, thank you for asking!";
+    const fetchSpy = vi.spyOn(globalThis, 'fetch').mockImplementation(async (url) => {
+      const u = String(url);
+      if (u.endsWith('/ai-assistant/status')) return new Response(JSON.stringify({ mode: 'offline', reason: 'not_configured' }), { status: 200 });
+      if (u.endsWith('/ai-assistant/feedback')) return new Response(JSON.stringify({ id: 1, rating: 'up' }), { status: 201 });
+      return sse([
+        ['delta', { text: "I'm doing well, " }],
+        ['delta', { text: 'thank you for asking!' }],
+        ['done', { mode: 'offline', reply, cards: [], emergency: null, topic: 'small_talk', notice: { reason: 'not_configured', text: 'offline' } }],
+      ]);
+    });
+    render(
+      <MemoryRouter>
+        <SmartOPDAssistant placement="public" />
+      </MemoryRouter>
+    );
+    fireEvent.click(screen.getByRole('button', { name: /Ask Smart OPD AI/ }));
+    const box = await screen.findByRole('textbox', { name: UI_TEXT.en.placeholder });
+    fireEvent.change(box, { target: { value: 'how are you' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Send' }));
+    expect(await screen.findByText(reply)).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Copy answer' })).toBeTruthy();
+
+    fireEvent.click(screen.getByRole('button', { name: 'Helpful' }));
+    await waitFor(() => expect(fetchSpy.mock.calls.some(([url]) => String(url).endsWith('/ai-assistant/feedback'))).toBe(true));
+    const fb = fetchSpy.mock.calls.find(([url]) => String(url).endsWith('/ai-assistant/feedback'));
+    expect(JSON.parse(fb[1].body)).toMatchObject({ rating: 'up', question: 'how are you', reply, mode: 'offline', topic: 'small_talk' });
+
+    const streamCalls = () => fetchSpy.mock.calls.filter(([url]) => String(url).endsWith('/chat/stream'));
+    expect(streamCalls()).toHaveLength(1);
+    fireEvent.click(screen.getByRole('button', { name: 'Regenerate answer' }));
+    await waitFor(() => expect(streamCalls()).toHaveLength(2));
+    expect(JSON.parse(streamCalls()[1][1].body).messages).toEqual([{ role: 'user', content: 'how are you' }]);
+    expect(await screen.findByText(reply)).toBeTruthy();
   });
 });

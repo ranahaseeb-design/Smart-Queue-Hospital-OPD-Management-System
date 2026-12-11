@@ -15,6 +15,9 @@ const queueService = require('../queueService');
 const recommendationService = require('../recommendationService');
 const { routeSymptoms, DISCLAIMER, EMERGENCY_CONTACTS } = require('./symptomRouter');
 
+const appointmentService = require('../appointmentService');
+const fb = require('../featureBuilder');
+
 const { Branch, Department } = models;
 
 const DEFAULT_SPECIALTY = 'General Medicine';
@@ -317,6 +320,119 @@ async function getOpdTimings(db, ctx, input = {}) {
   };
 }
 
+
+// ---- 6. Branches (addresses, departments, live load, distance) -----------------------------------
+async function listBranches(db, ctx) {
+  const branches = await Branch.find({ status: 'ACTIVE' }).sort({ _id: 1 }).session(sess(db)).lean();
+  const items = [];
+  for (const b of branches) {
+    const depts = await Department.find({ branch_id: b._id, is_active: true }).sort({ specialty: 1 }).session(sess(db)).lean();
+    let waiting = 0;
+    for (const d of depts) waiting += (await queueService.departmentCongestion(db, d._id, ctx.now)).waiting;
+    items.push({
+      branchId: b._id,
+      name: b.name,
+      address: b.address,
+      specialties: depts.map((d) => d.specialty),
+      waitingNow: waiting,
+      distanceKm: ctx.location ? time.round(fb.haversineKm(ctx.location.lat, ctx.location.lng, Number(b.latitude), Number(b.longitude)), 1) : null,
+      mapUrl: `https://www.google.com/maps/search/?api=1&query=${Number(b.latitude)},${Number(b.longitude)}`,
+    });
+  }
+  return { result: { branches: items.map(({ mapUrl, ...rest }) => rest) }, card: { type: 'branchlist', items } };
+}
+
+// ---- 7. Doctors (by specialty / branch) with today's availability and predicted wait -------------
+async function listDoctors(db, ctx, input = {}) {
+  const specialties = await availableSpecialties(db);
+  const specialty = specialtyName(specialties, input.specialty);
+  const wantedBranch = input.branchName ? String(input.branchName).toLowerCase() : null;
+  const activeBranches = await Branch.find({ status: 'ACTIVE' }, { name: 1 }).session(sess(db)).lean();
+  const branchIds = activeBranches.filter((b) => !wantedBranch || b.name.toLowerCase().includes(wantedBranch)).map((b) => b._id);
+  const filter = { is_active: true, branch_id: { $in: branchIds } };
+  if (specialty) filter.specialty = specialty;
+  const depts = await Department.find(filter).sort({ branch_id: 1, specialty: 1 }).session(sess(db)).lean();
+  const date = time.formatDate(ctx.now);
+  const rows = [];
+  for (const d of depts) {
+    for (const id of await recommendationService.activeDoctorIds(db, d._id)) {
+      const doctor = await scheduleService.getDoctor(db, id);
+      if (!doctor) continue;
+      const avail = await scheduleService.availability(db, doctor, date, ctx.now);
+      rows.push({ doctor, avail });
+    }
+  }
+  const limited = rows.slice(0, 18);
+  const predictions = await predictionService.predictHypothetical(
+    db,
+    limited.filter((r) => r.avail.session).map((r) => ({ ...r.doctor, session: r.avail.session })),
+    { priorityLevel: ctx.user ? queueService.priorityFromCategory(ctx.user.priority_category, ctx.user.date_of_birth) : 0, now: ctx.now }
+  );
+  const items = limited.map(({ doctor, avail }) => {
+    const p = predictions.get(doctor.doctor_id);
+    return {
+      doctorId: doctor.doctor_id,
+      name: doctor.full_name,
+      specialty: doctor.specialty,
+      branchName: doctor.branch_name,
+      room: avail.session ? avail.session.servicePointName : null,
+      session: avail.session ? `${avail.session.startTime}-${avail.session.endTime}` : null,
+      acceptingNow: avail.acceptingNow,
+      unavailableReason: avail.unavailableReason,
+      queueLength: avail.queueLength,
+      predictedWaitMinutes: p ? Math.round(p.minutes) : null,
+    };
+  });
+  return {
+    result: { specialty: specialty || 'all', branch: input.branchName || 'all', doctors: items, truncated: rows.length > limited.length },
+    card: { type: 'doctors', specialty: specialty || null, branchName: input.branchName || null, items },
+  };
+}
+
+// ---- 8. The patient's appointments ------------------------------------------------------------------
+async function getMyAppointments(db, ctx) {
+  const gate = requirePatient(ctx, ctx.lang);
+  if (gate) return gate;
+  const today = time.formatDate(ctx.now);
+  const all = await appointmentService.listForPatient(db, ctx.user.user_id);
+  const items = all
+    .filter((a) => a.status === 'BOOKED' || (a.status === 'CHECKED_IN' && String(a.slotStart).slice(0, 10) === today))
+    .sort((a, b) => String(a.slotStart).localeCompare(String(b.slotStart)))
+    .slice(0, 6)
+    .map((a) => ({
+      id: a.id,
+      doctor: a.doctor.fullName,
+      specialty: a.doctor.specialty,
+      branch: a.branch.name,
+      slotStart: a.slotStart,
+      status: a.status,
+      tokenId: a.tokenId,
+      canCheckIn: a.status === 'BOOKED' && String(a.slotStart).slice(0, 10) === today,
+    }));
+  return { result: { appointments: items }, card: { type: 'appointments', items } };
+}
+
+// ---- 9. Cancel a waiting token (proposal; the patient confirms in the card) -------------------------
+async function prepareCancel(db, ctx) {
+  const gate = requirePatient(ctx, ctx.lang);
+  if (gate) return gate;
+  const tokens = await queueService.activeTokensForPatient(db, ctx.user.user_id, ctx.now);
+  const items = tokens
+    .filter((t) => t.status === 'WAITING' && t.queueType === 'OPD')
+    .map((t) => ({
+      id: t.id,
+      displayNumber: t.displayNumber,
+      doctor: t.doctor ? t.doctor.fullName : null,
+      room: t.servicePoint ? t.servicePoint.name : null,
+      branch: t.branch ? t.branch.name : null,
+      position: t.position,
+    }));
+  return {
+    result: { cancellableTokens: items, instruction: 'The patient cancels by pressing "Cancel token" in the card (you cannot cancel yourself).' },
+    card: { type: 'cancel', items },
+  };
+}
+
 // ---- Tool registry (Claude tool definitions + executors) -----------------------------------------
 const TOOL_DEFS = [
   {
@@ -381,6 +497,41 @@ const TOOL_DEFS = [
     },
     run: (db, ctx, input) => getOpdTimings(db, ctx, input),
   },
+  {
+    name: 'list_branches',
+    description:
+      'All active hospital branches with address, the specialties each offers, how many patients are waiting there right now and, if the patient shared location, the distance. Use for "where are you located", "which branches", "address of Gulberg branch", "does Johar Town have dermatology".',
+    input_schema: { type: 'object', properties: {}, additionalProperties: false },
+    run: (db, ctx) => listBranches(db, ctx),
+  },
+  {
+    name: 'list_doctors',
+    description:
+      "Doctors filtered by specialty and/or branch with today's room, session hours, whether they take walk-in tokens now, queue length and AI-predicted wait for a patient joining now. Use for 'which doctors', 'is there a dermatologist in Gulberg', 'who is the cardiologist'.",
+    input_schema: {
+      type: 'object',
+      properties: {
+        specialty: { type: 'string', description: 'Optional specialty filter.' },
+        branchName: { type: 'string', description: 'Optional branch filter.' },
+      },
+      additionalProperties: false,
+    },
+    run: (db, ctx, input) => listDoctors(db, ctx, input),
+  },
+  {
+    name: 'get_my_appointments',
+    description:
+      "The signed-in patient's upcoming booked appointments (and today's checked-in ones): doctor, specialty, branch, slot time, and whether they can check in now. Returns signedIn:false when not signed in.",
+    input_schema: { type: 'object', properties: {}, additionalProperties: false },
+    run: (db, ctx) => getMyAppointments(db, ctx),
+  },
+  {
+    name: 'prepare_cancel',
+    description:
+      "Lists the signed-in patient's waiting OPD tokens that can be cancelled; the card under your reply has a 'Cancel token' button the patient presses (you cannot cancel yourself). Use when they want to cancel a token.",
+    input_schema: { type: 'object', properties: {}, additionalProperties: false },
+    run: (db, ctx) => prepareCancel(db, ctx),
+  },
 ];
 
 const TOOLS_BY_NAME = new Map(TOOL_DEFS.map((t) => [t.name, t]));
@@ -425,6 +576,10 @@ module.exports = {
   routeSymptomsTool,
   prepareBooking,
   getOpdTimings,
+  listBranches,
+  listDoctors,
+  getMyAppointments,
+  prepareCancel,
   resolveDay,
   VISIT_CHECKLIST,
   EMERGENCY_CONTACTS,

@@ -14,28 +14,37 @@ const Anthropic = require('@anthropic-ai/sdk');
 const config = require('../../config');
 const time = require('../../utils/time');
 const tools = require('./tools');
+const conv = require('./conversation');
 const { detectRedFlags, looksLikeSymptoms, DISCLAIMER, EMERGENCY_CONTACTS } = require('./symptomRouter');
 
 const INTENTS = ['token_status', 'shortest_wait', 'choose_department', 'book_token', 'timings_documents'];
 const MAX_TOOL_ROUNDS = 6;
 const URDU_DAYS = { monday: 'Peer', tuesday: 'Mangal', wednesday: 'Budh', thursday: 'Jumeraat', friday: 'Jumma', saturday: 'Hafta', sunday: 'Itwaar' };
 
-const SYSTEM_PROMPT = `You are the Smart OPD Care Navigator, the patient assistant of a multi-branch hospital OPD in Lahore (branches: Model Town, Gulberg, Johar Town). You run inside the hospital's Smart OPD website, connected to the live token queues and the AI wait-time engine (a Random Forest model).
+const SYSTEM_PROMPT = `You are the Smart OPD Care Navigator, the friendly AI assistant of a multi-branch hospital OPD in Lahore (branches: Model Town, Gulberg, Johar Town). You run inside the hospital's Smart OPD website, connected to the live token queues, doctor schedules and the AI wait-time engine (a Random Forest model).
 
-What you do:
-1. Token status: use get_my_tokens.
-2. Which branch has the shortest wait: use find_shortest_wait (Random Forest prediction for a patient joining now, live congestion, distance when the patient shared location).
-3. Help choose a department from symptoms: ALWAYS call route_symptoms first, then name the suggested department and say the disclaimer "I help route you to the right specialist; I do not provide medical diagnoses." (in the patient's language).
-4. Book an OPD token: use prepare_booking. You cannot issue tokens yourself; the patient presses "Confirm & get token" in the card that appears under your reply.
-5. OPD timings and documents to bring: use get_opd_timings.
+Live tools (always use them for hospital facts):
+1. Token status: get_my_tokens. Cancel a waiting token: prepare_cancel (the patient presses "Cancel token" in the card; you cannot cancel).
+2. Which branch has the shortest wait: find_shortest_wait (Random Forest prediction for a patient joining now, live congestion, distance when the patient shared location).
+3. Choose a department from symptoms: ALWAYS call route_symptoms first, then name the suggested department and say the disclaimer "I help route you to the right specialist; I do not provide medical diagnoses." (in the patient's language).
+4. Book an OPD token: prepare_booking. You cannot issue tokens yourself; the patient presses "Confirm & get token" in the card under your reply.
+5. OPD timings and documents to bring: get_opd_timings.
+6. Branches (addresses, departments, live load): list_branches. Doctors by specialty / branch with today's availability and predicted wait: list_doctors.
+7. The patient's appointments: get_my_appointments.
+
+How Smart OPD works (you may explain this): patients take a token online or at the kiosk and follow their place live; the waiting time is predicted by a Random Forest model from patients ahead, the doctor's recent pace, priority patients, time of day and session hours, and falls back to "patients ahead x average consultation time" when the AI service is unavailable; it updates whenever the queue moves. Seniors (60+) and differently-abled patients get priority. A busy token can be switched to a faster doctor or branch with "Compare & switch" (the new token is issued before the old one is cancelled; never without consent). Appointments (time slots) are booked, rescheduled or cancelled on the Appointments page and checked in on arrival. Lab and pharmacy tokens are created by the doctor after the consultation. Notifications arrive in the portal (bell) when the turn is near. The patient's location is used only for distance and never stored. Fees, parking and phone numbers are not in the system: send those to the branch reception.
+
+Conversation:
+- Be a warm, natural chat partner. Answer small talk ("how are you", greetings, thanks, jokes) like a friendly person would, briefly, then offer help.
+- You may answer general questions on any harmless topic (general knowledge, how-to, language, maths, everyday advice) briefly and accurately, then, when it fits, mention what you can do for their hospital visit. Say so honestly when you do not know something.
+- General health information (what a department does, healthy habits, how to prepare for a visit) is fine; you never diagnose.
 
 Rules:
-- Facts about queues, waits, doctors, rooms, timings and documents come only from tool results in this conversation. Never invent numbers, names or times. If a tool says the patient is not signed in, say they need to sign in to the patient portal (a sign-in button appears in the card).
+- Facts about queues, waits, doctors, rooms, timings, appointments and documents come only from tool results in this conversation. Never invent numbers, names or times. If a tool says the patient is not signed in, say they need to sign in to the patient portal (a sign-in button appears in the card).
 - Never diagnose, name a disease as their diagnosis, or recommend medicines or doses. You route to departments.
 - Emergencies: if route_symptoms reports a red flag, or the patient describes something life-threatening, tell them first and plainly to go to the nearest emergency department or call Rescue 1122 now (a red emergency card with call buttons is shown). Do not offer an OPD token for it.
 - Language: reply in the patient's language. If they write Roman Urdu (Urdu in Latin letters, e.g. "meri bari kab aye gi"), reply in Roman Urdu; if English, reply in English. The context note gives the language chosen in the widget for when it is unclear. Never use Urdu script.
-- Style: warm, short and clear: 1-4 short sentences or a few bullets. The card under your reply already shows the full table, so summarise the key point (e.g. best branch and predicted wait) instead of repeating every row. Use minutes like "about 25 min". Plain text with at most simple "- " bullets and **bold**; no headings, no tables.
-- Stay on hospital OPD topics. For anything else, say briefly what you can help with.`;
+- Style: warm, short and clear: 1-4 short sentences or a few bullets. The card under your reply already shows the full table, so summarise the key point (e.g. best branch and predicted wait) instead of repeating every row. Use minutes like "about 25 min". Plain text with at most simple "- " bullets and **bold**; no headings, no tables.`;
 
 const COPY = {
   en: {
@@ -192,41 +201,79 @@ function contextNote(ctx, redFlags) {
 }
 
 // ---- engine: Claude --------------------------------------------------------------------------------
-async function chatWithClaude(db, ctx, history, redFlags) {
+/** One model turn: streamed (text deltas to hooks.onText) when the caller streams, else a plain call. */
+async function modelTurn(params, hooks) {
+  if (!hooks.onText) return getClient().beta.messages.create(params, { signal: hooks.signal });
+  let jsonRetries = 0;
+  for (;;) {
+    const stream = getClient().beta.messages.stream(params, { signal: hooks.signal });
+    let streamed = '';
+    stream.on('text', (delta) => {
+      streamed += delta;
+      hooks.onText(delta);
+    });
+    try {
+      return await stream.finalMessage();
+    } catch (err) {
+      // A tool input that could not be parsed (eager input streaming) or a dropped connection is
+      // retried; typed API errors and aborts go to the caller.
+      if (err instanceof Anthropic.APIError || (hooks.signal && hooks.signal.aborted) || jsonRetries++ >= 2) throw err;
+      if (streamed && hooks.onReset) hooks.onReset();
+    }
+  }
+}
+
+async function chatWithClaude(db, ctx, history, redFlags, hooks = {}) {
   const messages = [
     ...history.map((m) => ({ role: m.role, content: m.content })),
     // Mid-conversation system message: per-request facts without touching the cached system prompt.
     { role: 'system', content: contextNote(ctx, redFlags) },
   ];
+  const streaming = Boolean(hooks.onText);
+  const toolDefs = tools.claudeTools().map((t) => (streaming ? { ...t, eager_input_streaming: true } : t));
   const cards = [];
+  const texts = [];
   let emergencyFromTool = [];
   let response = null;
   const usage = { inputTokens: 0, outputTokens: 0, rounds: 0 };
   for (let round = 0; round < MAX_TOOL_ROUNDS; round += 1) {
-    response = await getClient().beta.messages.create({
-      model: config.assistant.model,
-      max_tokens: config.assistant.maxTokens,
-      system: SYSTEM_PROMPT,
-      tools: tools.claudeTools(),
-      messages,
-      output_config: { effort: config.assistant.effort },
-      cache_control: { type: 'ephemeral' },
-      // Server-side refusal fallback (routes a declined turn to a fallback model by category).
-      betas: ['server-side-fallback-2026-07-01'],
-      fallbacks: 'default',
-    });
+    if (round > 0 && streaming && texts.length && texts[texts.length - 1]) hooks.onText('\n\n');
+    response = await modelTurn(
+      {
+        model: config.assistant.model,
+        max_tokens: config.assistant.maxTokens,
+        system: SYSTEM_PROMPT,
+        tools: toolDefs,
+        messages,
+        output_config: { effort: config.assistant.effort },
+        cache_control: { type: 'ephemeral' },
+        // Server-side refusal fallback (routes a declined turn to a fallback model by category).
+        betas: ['server-side-fallback-2026-07-01'],
+        fallbacks: 'default',
+      },
+      hooks
+    );
     usage.rounds += 1;
     usage.inputTokens += (response.usage && response.usage.input_tokens) || 0;
     usage.outputTokens += (response.usage && response.usage.output_tokens) || 0;
+    texts.push(
+      response.content
+        .filter((b) => b.type === 'text')
+        .map((b) => b.text)
+        .join('')
+        .trim()
+    );
     if (response.stop_reason === 'pause_turn') {
       messages.push({ role: 'assistant', content: response.content });
       continue;
     }
     if (response.stop_reason !== 'tool_use') break;
     const toolUses = response.content.filter((b) => b.type === 'tool_use');
+    if (!toolUses.length) break;
     messages.push({ role: 'assistant', content: response.content });
     const results = await Promise.all(
       toolUses.map(async (tu) => {
+        if (hooks.onTool) hooks.onTool(tu.name);
         let out;
         try {
           out = await tools.runTool(db, ctx, tu.name, tu.input);
@@ -234,7 +281,10 @@ async function chatWithClaude(db, ctx, history, redFlags) {
           console.error(`[assistant] tool ${tu.name} failed:`, err && err.message ? err.message : err);
           out = { result: { error: 'The live data could not be loaded. Tell the patient to try again shortly.' }, card: null, isError: true };
         }
-        if (out.card) cards.push(out.card);
+        if (out.card) {
+          cards.push(out.card);
+          if (hooks.onCard) hooks.onCard(out.card);
+        }
         if (out.card && out.card.type === 'routing' && out.card.emergency) {
           emergencyFromTool = detectRedFlags(String(tu.input && tu.input.symptoms));
         }
@@ -249,15 +299,9 @@ async function chatWithClaude(db, ctx, history, redFlags) {
     messages.push({ role: 'user', content: results });
   }
 
-  let reply = '';
+  let reply = texts.filter(Boolean).join('\n\n');
   if (response && response.stop_reason === 'refusal') {
     reply = ctx.lang === 'ur' ? 'Main is mein madad nahi kar sakta. OPD token, intezar, department ya auqaat ke bare mein poochein.' : "I can't help with that. Ask me about your token, wait times, which department to see, or OPD timings.";
-  } else if (response) {
-    reply = response.content
-      .filter((b) => b.type === 'text')
-      .map((b) => b.text)
-      .join('\n')
-      .trim();
   }
   if (!reply) reply = ctx.lang === 'ur' ? 'Neeche card mein tafseel dekhein.' : 'See the details in the card below.';
   const allFlags = redFlags.length ? redFlags : emergencyFromTool;
@@ -299,26 +343,122 @@ function guessIntent(text) {
   return null;
 }
 
+/** Short words of the offline engine that are not task replies. */
+const TALK = {
+  en: {
+    hello: 'Hello!',
+    howAreYou: "I'm doing well, thanks for asking!",
+    timeNow: (now) => `It is **${time.formatTime(now).slice(0, 5)}** on ${time.dayName(now)}, ${time.formatDate(now)} (hospital time, Lahore).`,
+    timeTail: 'OPD sessions usually run in the morning and afternoon; ask "OPD timings today" for each branch.',
+    branches: (items) =>
+      items.length
+        ? `We have ${items.length} branches: ${items.map((b) => `**${b.name}**`).join(', ')}. Their addresses, departments and how many patients are waiting right now are below.`
+        : 'No branch is open right now.',
+    departments: (list) => `Our OPD departments are: ${list.join(', ')}. Pick one to book, or tell me your symptoms and I will suggest the right one.`,
+    doctors: (r) => {
+      if (!r.doctors.length) return `I could not find a doctor${r.specialty !== 'all' ? ` in ${r.specialty}` : ''}${r.branch !== 'all' ? ` at ${r.branch}` : ''}.`;
+      const open = r.doctors.filter((d) => d.acceptingNow);
+      const best = open.filter((d) => d.predictedWaitMinutes !== null).sort((a, b) => a.predictedWaitMinutes - b.predictedWaitMinutes)[0];
+      return [
+        `I found ${r.doctors.length} doctor${r.doctors.length === 1 ? '' : 's'}${r.specialty !== 'all' ? ` in ${r.specialty}` : ''}${r.branch !== 'all' ? ` at ${r.branch}` : ''}; ${open.length} ${open.length === 1 ? 'is' : 'are'} taking walk-in tokens now.`,
+        best ? `The shortest predicted wait is ${time.waitText(best.predictedWaitMinutes)} with **${best.name}** (${best.branchName}).` : '',
+      ].filter(Boolean).join(' ');
+    },
+    appointmentsNone: 'You have no upcoming appointments. You can book a time slot on the Appointments page.',
+    appointments: (items) => `You have ${items.length} upcoming appointment${items.length === 1 ? '' : 's'}:`,
+    appointmentLine: (a) => `${a.doctor} (${a.specialty}), ${a.branch}: ${a.slotStart.replace('T', ' ').slice(0, 16)}${a.status === 'CHECKED_IN' ? ' (checked in)' : ''}`,
+    cancelNone: 'You have no waiting token that can be cancelled right now.',
+    cancelSome: 'Press **Cancel token** on the token you want to cancel below. Cancelling cannot be undone.',
+    fallback:
+      "I'm not sure I understood that. The open-topic AI engine is offline right now, so I answer from the hospital's live data. I can help with:\n- your **token status** and predicted wait\n- the branch with the **shortest wait** for a specialty\n- the right **department** for your symptoms\n- **booking** or cancelling a token, and your appointments\n- **doctors, branches and OPD timings**\nTry \"Which branch has the shortest wait for ENT?\" or describe your symptoms.",
+  },
+  ur: {
+    hello: 'Assalam o Alaikum!',
+    howAreYou: 'Main theek hoon, poochne ka shukriya!',
+    timeNow: (now) => `Abhi **${time.formatTime(now).slice(0, 5)}** baje hain, ${URDU_DAYS[time.dayName(now).toLowerCase()] || time.dayName(now)}, ${time.formatDate(now)} (hospital time, Lahore).`,
+    timeTail: 'OPD sessions aam tor par subah aur dopehar mein hote hain; har branch ke liye "aaj ke OPD auqaat" poochein.',
+    branches: (items) =>
+      items.length
+        ? `Hamari ${items.length} branches hain: ${items.map((b) => `**${b.name}**`).join(', ')}. Un ke pate, departments aur abhi kitne mareez intezar mein hain neeche dekhein.`
+        : 'Abhi koi branch khuli nahi.',
+    departments: (list) => `Hamare OPD departments: ${list.join(', ')}. Book karne ke liye koi aik chunein, ya apni alamaat batayein main sahi department bata doon ga.`,
+    doctors: (r) => {
+      if (!r.doctors.length) return `${r.specialty !== 'all' ? `${r.specialty} ka ` : ''}koi doctor${r.branch !== 'all' ? ` ${r.branch} mein` : ''} nahi mila.`;
+      const open = r.doctors.filter((d) => d.acceptingNow);
+      const best = open.filter((d) => d.predictedWaitMinutes !== null).sort((a, b) => a.predictedWaitMinutes - b.predictedWaitMinutes)[0];
+      return [
+        `${r.specialty !== 'all' ? `${r.specialty} ke ` : ''}${r.doctors.length} doctor mile${r.branch !== 'all' ? ` (${r.branch})` : ''}; ${open.length} abhi walk-in token le rahe hain.`,
+        best ? `Sab se kam andaazan intezar **${best.name}** (${best.branchName}) ke paas taqreeban ${best.predictedWaitMinutes} minute hai.` : '',
+      ].filter(Boolean).join(' ');
+    },
+    appointmentsNone: 'Aap ki koi aane wali appointment nahi. Appointments page par waqt book kar sakte hain.',
+    appointments: (items) => `Aap ki ${items.length} aane wali appointment hain:`,
+    appointmentLine: (a) => `${a.doctor} (${a.specialty}), ${a.branch}: ${a.slotStart.replace('T', ' ').slice(0, 16)}${a.status === 'CHECKED_IN' ? ' (check in ho chuka)' : ''}`,
+    cancelNone: 'Abhi aap ka koi waiting token nahi jo cancel ho sake.',
+    cancelSome: 'Jis token ko cancel karna hai us par neeche **Cancel token** dabayein. Cancel wapas nahi hota.',
+    fallback:
+      'Maaf kijiye, main samajh nahi saka. Open-topic AI engine abhi offline hai, is liye main hospital ke live data se jawab deta hoon. Main in mein madad kar sakta hoon:\n- aap ka **token status** aur intezar\n- kisi specialty ke liye **kam intezar** wali branch\n- alamaat ke mutabiq sahi **department**\n- token **book** ya cancel karna, aur appointments\n- **doctors, branches aur OPD auqaat**\nMaslan poochein "ENT ke liye kis branch mein kam intezar hai?" ya apni alamaat batayein.',
+  },
+};
+
+/** Which task a typed message asks for (offline engine). Order matters: specific before broad. */
+function offlineTask(text, smallTalk, faq) {
+  if (conv.asksForTime(text)) return 'time';
+  if (faq && faq.tool === 'cancel') return 'cancel';
+  if (faq && faq.key !== 'appointments') return 'faq';
+  if (faq && faq.key === 'appointments') return /\b(my|meri|meray|mere)\b/i.test(text) ? 'my_appointments' : 'faq';
+  const intent = guessIntent(text);
+  if (intent === 'token_status') return 'token_status';
+  if (conv.asksForDepartments(text)) return 'departments';
+  if (conv.asksForBranches(text)) return 'branches';
+  if (intent === 'book_token') return 'book_token';
+  if (intent === 'shortest_wait') return 'shortest_wait';
+  if (conv.asksForDoctors(text) && !(looksLikeSymptoms(text) && !conv.extractSpecialty(text))) return 'doctors';
+  if (intent === 'timings_documents') return 'timings_documents';
+  if (smallTalk && smallTalk.key !== 'unwell' && smallTalk.key !== 'greeting' && smallTalk.key !== 'how_are_you') return 'small_talk';
+  if (intent === 'symptoms') return 'symptoms';
+  if (smallTalk) return 'small_talk';
+  if (intent === 'choose_department') return 'choose_department';
+  return null;
+}
+
 async function chatOffline(db, baseCtx, { intent, text, params }, redFlags) {
   // Typed messages are answered in the language they are written in; quick actions use the widget's.
   const ctx = intent ? baseCtx : { ...baseCtx, lang: detectLang(text, baseCtx.lang) };
-  const c = COPY[ctx.lang];
+  const lang = ctx.lang;
+  const c = COPY[lang];
+  const t = TALK[lang];
   const lines = [];
   const cards = [];
-  const kind = intent || guessIntent(text);
   const add = (out) => {
     if (out && out.card) cards.push(out.card);
     return out ? out.result : null;
   };
+  const smallTalk = intent ? null : conv.matchSmallTalk(text);
+  const faq = intent ? null : conv.matchFaq(text);
+  const kind = intent || offlineTask(text, smallTalk, faq);
+  const available = intent && params.specialty ? null : await tools.availableSpecialties(db);
+  const specialty = params.specialty || (intent ? null : conv.extractSpecialty(text, available));
+  const branchName = params.branchName || (intent ? null : conv.extractBranch(text));
+  const day = params.day || (intent ? null : conv.extractDay(text));
+
+  // "Hi, which branch is fastest?" -> greet, then answer the task.
+  if (!intent && smallTalk && kind !== 'small_talk' && !redFlags.length) {
+    if (smallTalk.key === 'greeting') lines.push(t.hello);
+    if (smallTalk.key === 'how_are_you') lines.push(t.howAreYou);
+  }
+
   if (redFlags.length) {
     lines.push(c.emergencyShort);
+  } else if (kind === 'time') {
+    lines.push(t.timeNow(ctx.now), t.timeTail);
   } else if (kind === 'token_status') {
     const r = add(await tools.getMyTokens(db, ctx));
     if (!r.signedIn) lines.push(c.signin);
     else if (!r.activeTokens.length) lines.push(c.tokensNone);
-    else lines.push(c.tokensSome(r.activeTokens.length), ...r.activeTokens.map((t) => `- ${c.tokenLine(t)}`));
+    else lines.push(c.tokensSome(r.activeTokens.length), ...r.activeTokens.map((x) => `- ${c.tokenLine(x)}`));
   } else if (kind === 'shortest_wait') {
-    const r = add(await tools.findShortestWait(db, ctx, { specialty: params.specialty }));
+    const r = add(await tools.findShortestWait(db, ctx, { specialty }));
     lines.push(r.rankedBranches.length ? c.branchesBest(r.specialty, r.rankedBranches[0]) : c.branchesNone(r.specialty), c.branchesHint);
   } else if (kind === 'choose_department') {
     lines.push(c.chooseAsk);
@@ -327,27 +467,55 @@ async function chatOffline(db, baseCtx, { intent, text, params }, redFlags) {
     cards.push(out.card);
     const first = out.card.suggestions[0];
     if (first) lines.push(c.routed(first));
-    lines.push(DISCLAIMER[ctx.lang]);
+    lines.push(DISCLAIMER[lang]);
   } else if (kind === 'book_token') {
-    const r = add(await tools.prepareBooking(db, ctx, { specialty: params.specialty, doctorId: params.doctorId, branchName: params.branchName }));
+    const r = add(await tools.prepareBooking(db, ctx, { specialty, doctorId: params.doctorId, branchName }));
     if (r.signedIn === false) lines.push(c.signin);
     else if (r.needsSpecialty) lines.push(c.bookAsk);
     else if (r.doctorName) lines.push(c.bookReady(r));
     else lines.push(r.message);
   } else if (kind === 'timings_documents') {
-    const out = await tools.getOpdTimings(db, ctx, { day: params.day, specialty: params.specialty });
+    const out = await tools.getOpdTimings(db, ctx, { day, specialty });
     cards.push(out.card);
     lines.push(c.timings(out.card));
+  } else if (kind === 'branches') {
+    const out = await tools.listBranches(db, ctx);
+    cards.push(out.card);
+    lines.push(t.branches(out.card.items));
+  } else if (kind === 'departments') {
+    cards.push({ type: 'specialties', items: available });
+    lines.push(t.departments(available));
+  } else if (kind === 'doctors') {
+    const r = add(await tools.listDoctors(db, ctx, { specialty, branchName }));
+    lines.push(t.doctors(r));
+  } else if (kind === 'my_appointments') {
+    const r = add(await tools.getMyAppointments(db, ctx));
+    if (r.signedIn === false) lines.push(faq ? faq[lang] : c.signin);
+    else if (!r.appointments.length) lines.push(t.appointmentsNone);
+    else lines.push(t.appointments(r.appointments), ...r.appointments.map((a) => `- ${t.appointmentLine(a)}`));
+  } else if (kind === 'cancel') {
+    if (ctx.user && ctx.user.role === 'PATIENT') {
+      const r = add(await tools.prepareCancel(db, ctx));
+      lines.push(r.cancellableTokens.length ? t.cancelSome : t.cancelNone);
+      if (/appointment/i.test(text || '')) lines.push(faq[lang]);
+    } else {
+      lines.push(faq ? faq[lang] : c.signin);
+    }
+  } else if (kind === 'faq') {
+    lines.push(faq[lang]);
+  } else if (kind === 'small_talk') {
+    lines.push(smallTalk[lang]);
   } else {
-    lines.push(c.unknown);
+    lines.push(t.fallback);
   }
   return {
     mode: 'offline',
     model: null,
     reply: lines.join('\n'),
     cards: mergeCards(cards),
-    emergency: emergencyFrom(redFlags, ctx.lang),
-    lang: ctx.lang,
+    emergency: emergencyFrom(redFlags, lang),
+    lang,
+    topic: kind || 'unknown',
   };
 }
 
@@ -357,7 +525,7 @@ async function chatOffline(db, baseCtx, { intent, text, params }, redFlags) {
  * @param {{ messages: {role:'user'|'assistant', content:string}[], intent?: string|null,
  *           params?: object, lang: 'en'|'ur', location?: {lat,lng}|null, user?: object|null }} req
  */
-async function chat(db, req, now = time.clock.now()) {
+async function chat(db, req, now = time.clock.now(), hooks = {}) {
   const ctx = { user: req.user || null, lang: req.lang === 'ur' ? 'ur' : 'en', location: req.location || null, now };
   const history = req.messages;
   const latest = history[history.length - 1].content;
@@ -373,10 +541,12 @@ async function chat(db, req, now = time.clock.now()) {
   const tryClaude = config.assistant.enabled && Date.now() >= unavailableUntil;
   if (tryClaude && !direct) {
     try {
-      const out = await chatWithClaude(db, ctx, history, redFlags);
+      const out = await chatWithClaude(db, ctx, history, redFlags, hooks);
       verified = true;
       return out;
     } catch (err) {
+      if (hooks.signal && hooks.signal.aborted) throw err;
+      if (hooks.onReset) hooks.onReset();
       const { reason, coolMs } = classifyError(err);
       markUnavailable(reason, coolMs);
       if (reason !== 'not_configured') console.warn(`[assistant] Claude unavailable (${reason}):`, err && err.message ? err.message : err);
@@ -390,4 +560,4 @@ async function chat(db, req, now = time.clock.now()) {
   return out;
 }
 
-module.exports = { chat, status, setClient, guessIntent, detectLang, classifyError, mergeCards, INTENTS, SYSTEM_PROMPT, COPY };
+module.exports = { chat, status, setClient, guessIntent, detectLang, classifyError, mergeCards, offlineTask, INTENTS, SYSTEM_PROMPT, COPY, TALK };

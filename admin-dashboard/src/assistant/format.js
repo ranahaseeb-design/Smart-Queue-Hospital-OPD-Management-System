@@ -19,12 +19,38 @@ export const UI_TEXT = {
     placeholder: 'Ask about your token, wait times, departments…',
     send: 'Send',
     greeting: (name) =>
-      `Assalam-o-Alaikum${name ? `, ${name}` : ''}! I'm your Smart OPD Care Navigator. I can check your token, find the branch with the shortest wait, suggest a department for your symptoms, book a token and share OPD timings. You can write in English or Roman Urdu.`,
+      `Assalam-o-Alaikum${name ? `, ${name}` : ''}! I'm your Smart OPD Care Navigator. I can check your token, find the branch with the shortest wait, suggest a department for your symptoms, book or cancel a token, and tell you about doctors, branches and OPD timings. Ask me anything, in English or Roman Urdu.`,
     disclaimer: 'I help route you to the right specialist; I do not provide medical diagnoses.',
     thinking: 'Checking the live queue…',
     retry: 'Retry',
     trigger: 'Ask Smart OPD AI',
     lang: 'Language',
+    stop: 'Stop answering',
+    stopped: 'Stopped.',
+    copy: 'Copy answer',
+    copied: 'Copied',
+    speak: 'Read aloud',
+    stopSpeaking: 'Stop reading',
+    good: 'Helpful',
+    bad: 'Not helpful',
+    thanksFeedback: 'Thanks for the feedback',
+    regenerate: 'Regenerate answer',
+    voice: 'Speak your question',
+    listening: 'Listening… tap to stop',
+    expand: 'Expand chat',
+    collapse: 'Shrink chat',
+    scrollDown: 'Jump to latest message',
+    tools: {
+      get_my_tokens: 'Checking your token…',
+      find_shortest_wait: 'Comparing branches with the AI wait engine…',
+      route_symptoms: 'Matching symptoms to a department…',
+      prepare_booking: 'Finding the best doctor to book…',
+      get_opd_timings: 'Loading OPD timings…',
+      list_branches: 'Loading branches…',
+      list_doctors: 'Checking doctors and predicted waits…',
+      get_my_appointments: 'Loading your appointments…',
+      prepare_cancel: 'Loading your tokens…',
+    },
   },
   ur: {
     title: 'Smart OPD Care Navigator',
@@ -35,12 +61,38 @@ export const UI_TEXT = {
     placeholder: 'Token, intezar, department ke bare mein poochein…',
     send: 'Bhejein',
     greeting: (name) =>
-      `Assalam-o-Alaikum${name ? `, ${name}` : ''}! Main aap ka Smart OPD Care Navigator hoon. Main aap ka token check kar sakta hoon, kam intezar wali branch dhoond sakta hoon, alamaat ke mutabiq department bata sakta hoon, token book kar sakta hoon aur OPD auqaat bata sakta hoon. English ya Roman Urdu mein likhein.`,
+      `Assalam-o-Alaikum${name ? `, ${name}` : ''}! Main aap ka Smart OPD Care Navigator hoon. Main aap ka token check kar sakta hoon, kam intezar wali branch dhoond sakta hoon, alamaat ke mutabiq department bata sakta hoon, token book ya cancel kar sakta hoon, aur doctors, branches aur OPD auqaat bata sakta hoon. English ya Roman Urdu mein kuch bhi poochein.`,
     disclaimer: 'Main aap ko sahi specialist tak pohanchane mein madad karta hoon; main medical diagnosis nahi deta.',
     thinking: 'Live queue check ho rahi hai…',
     retry: 'Dobara koshish',
     trigger: 'Ask Smart OPD AI',
     lang: 'Zaban',
+    stop: 'Jawab rokein',
+    stopped: 'Rok diya gaya.',
+    copy: 'Jawab copy karein',
+    copied: 'Copy ho gaya',
+    speak: 'Parh kar sunayein',
+    stopSpeaking: 'Parhna band karein',
+    good: 'Mufeed',
+    bad: 'Mufeed nahi',
+    thanksFeedback: 'Feedback ka shukriya',
+    regenerate: 'Dobara jawab banayein',
+    voice: 'Bol kar poochein',
+    listening: 'Sun raha hoon… rokne ke liye dabayein',
+    expand: 'Chat bara karein',
+    collapse: 'Chat chhota karein',
+    scrollDown: 'Naye message par jayein',
+    tools: {
+      get_my_tokens: 'Aap ka token check ho raha hai…',
+      find_shortest_wait: 'AI engine se branches ka muqabla…',
+      route_symptoms: 'Alamaat se department mila raha hoon…',
+      prepare_booking: 'Book karne ke liye behtareen doctor…',
+      get_opd_timings: 'OPD auqaat load ho rahe hain…',
+      list_branches: 'Branches load ho rahi hain…',
+      list_doctors: 'Doctors aur intezar check ho raha hai…',
+      get_my_appointments: 'Aap ki appointments load ho rahi hain…',
+      prepare_cancel: 'Aap ke tokens load ho rahe hain…',
+    },
   },
 };
 
@@ -95,6 +147,40 @@ export function waitLabel(minutes, lang = 'en') {
 }
 
 /** The text history sent to the server: user/assistant text only, last 20 turns. */
+/** Clock time of a message ("14:05") for the small timestamp under it. */
+export function clockTime(at) {
+  if (!at) return '';
+  const d = new Date(at);
+  return Number.isNaN(d.getTime()) ? '' : `${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`;
+}
+
+/** Plain text of a reply (for copy and read-aloud): markdown bold markers removed. */
+export function plainText(text) {
+  return String(text || '').replace(/\*\*(.+?)\*\*/g, '$1').replace(/\*(.+?)\*/g, '$1');
+}
+
+/** Parse a Server-Sent Events buffer -> { events: [{event, data}], rest } (rest = incomplete tail). */
+export function parseSse(buffer) {
+  const parts = buffer.split(/\r?\n\r?\n/);
+  const rest = parts.pop();
+  const events = [];
+  for (const part of parts) {
+    let event = 'message';
+    const data = [];
+    for (const line of part.split(/\r?\n/)) {
+      if (line.startsWith('event:')) event = line.slice(6).trim();
+      else if (line.startsWith('data:')) data.push(line.slice(5).replace(/^ /, ''));
+    }
+    if (!data.length) continue;
+    try {
+      events.push({ event, data: JSON.parse(data.join('\n')) });
+    } catch {
+      /* ignore a malformed event */
+    }
+  }
+  return { events, rest };
+}
+
 export function historyForServer(messages) {
   return messages
     .filter((m) => (m.role === 'user' || m.role === 'assistant') && typeof m.text === 'string' && m.text.trim() && !m.local)

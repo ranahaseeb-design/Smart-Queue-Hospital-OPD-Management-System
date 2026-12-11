@@ -2,14 +2,19 @@
 /**
  * Smart OPD Care Navigator routes (public, optional patient sign-in):
  *   GET  /api/ai-assistant/status  engine state (ai / offline) for the widget badge
- *   POST /api/ai-assistant/chat    { messages, intent?, params?, lang?, location? }
+ *   POST /api/ai-assistant/chat         { messages, intent?, params?, lang?, location? } -> JSON reply
+ *   POST /api/ai-assistant/chat/stream  same body -> Server-Sent Events (delta, tool, card, reset, done, error)
+ *   POST /api/ai-assistant/feedback     { rating: 'up'|'down', question?, reply?, comment?, mode?, topic?, lang? }
+ *   GET  /api/ai-assistant/feedback/summary  (hospital / branch admin) thumbs counts + recent thumbs-down
  *
  * The landing / sign-in page uses it signed out (symptom routing, shortest wait, timings);
  * a patient JWT unlocks token status and booking. The location is used in memory only (NFR-05).
  */
 const config = require('../config');
-const { createRouter, badRequest, tooManyRequests } = require('../utils/errors');
-const { getDb } = require('../db');
+const { createRouter, badRequest, tooManyRequests, unauthorized, forbidden } = require('../utils/errors');
+const { getDb, models, sess } = require('../db');
+const { nextId } = require('../db/counters');
+const time = require('../utils/time');
 const { userFromToken } = require('../middleware/auth');
 const assistant = require('../services/assistant/assistantService');
 
@@ -117,6 +122,110 @@ router.post('/chat', async (req, res) => {
   // Only patients get personal tools; staff/admin sessions chat as signed-out visitors.
   const patient = user && user.role === 'PATIENT' ? user : null;
   res.json(await assistant.chat(getDb(), { ...parsed, user: patient }));
+});
+
+/** Write one Server-Sent Event. */
+function sse(res, event, data) {
+  res.write(`event: ${event}
+data: ${JSON.stringify(data)}
+
+`);
+}
+
+const pause = (ms) => new Promise((r) => setTimeout(r, ms));
+
+router.post('/chat/stream', async (req, res) => {
+  const parsed = parseBody(req.body);
+  const user = await optionalUser(req);
+  rateLimit(user ? `u:${user.user_id}` : `ip:${req.ip}`);
+  const patient = user && user.role === 'PATIENT' ? user : null;
+
+  res.status(200);
+  res.set({ 'Content-Type': 'text/event-stream; charset=utf-8', 'Cache-Control': 'no-cache, no-transform', Connection: 'keep-alive', 'X-Accel-Buffering': 'no' });
+  res.flushHeaders();
+  const controller = new AbortController();
+  res.on('close', () => {
+    if (!res.writableEnded) controller.abort();
+  });
+  let streamedText = false;
+  const hooks = {
+    signal: controller.signal,
+    onText: (text) => {
+      streamedText = true;
+      sse(res, 'delta', { text });
+    },
+    onTool: (name) => sse(res, 'tool', { name }),
+    onCard: (card) => sse(res, 'card', card),
+    onReset: () => {
+      if (streamedText) sse(res, 'reset', {});
+      streamedText = false;
+    },
+  };
+  try {
+    const out = await assistant.chat(getDb(), { ...parsed, user: patient }, time.clock.now(), hooks);
+    if (!streamedText) {
+      // Offline replies are complete at once; send them in small pieces so the drawer renders
+      // them the same way as AI replies.
+      const pieces = out.reply.match(/\S+\s*/g) || [out.reply];
+      for (let i = 0; i < pieces.length && !controller.signal.aborted; i += 3) {
+        sse(res, 'delta', { text: pieces.slice(i, i + 3).join('') });
+        await pause(14);
+      }
+    }
+    if (!controller.signal.aborted) sse(res, 'done', out);
+  } catch (err) {
+    if (!controller.signal.aborted) {
+      console.error('[assistant] stream failed:', err && err.message ? err.message : err);
+      sse(res, 'error', { message: 'The assistant could not answer right now. Please try again.' });
+    }
+  } finally {
+    if (!res.writableEnded) res.end();
+  }
+});
+
+router.post('/feedback', async (req, res) => {
+  const b = req.body || {};
+  if (b.rating !== 'up' && b.rating !== 'down') throw badRequest('rating must be "up" or "down"');
+  const text = (v, max, name) => {
+    if (v === undefined || v === null || v === '') return null;
+    if (typeof v !== 'string' || v.length > max) throw badRequest(`${name} must be a string of at most ${max} characters`);
+    return v.trim();
+  };
+  const user = await optionalUser(req);
+  rateLimit(user ? `fb:u:${user.user_id}` : `fb:ip:${req.ip}`);
+  const db = getDb();
+  const doc = new models.AssistantFeedback({
+    _id: await nextId('assistant_feedback', sess(db)),
+    user_id: user ? user.user_id : null,
+    rating: b.rating === 'up' ? 'UP' : 'DOWN',
+    question: text(b.question, 2000, 'question'),
+    reply: text(b.reply, 6000, 'reply'),
+    comment: text(b.comment, 500, 'comment'),
+    mode: b.mode === 'ai' ? 'ai' : 'offline',
+    topic: text(b.topic, 40, 'topic'),
+    lang: b.lang === 'ur' ? 'ur' : 'en',
+    created_at: time.clock.now(),
+  });
+  await doc.save({ session: sess(db) });
+  res.status(201).json({ id: doc._id, rating: b.rating });
+});
+
+router.get('/feedback/summary', async (req, res) => {
+  const user = await optionalUser(req);
+  if (!user) throw unauthorized('Sign in required');
+  if (user.role !== 'HOSPITAL_ADMIN' && user.role !== 'BRANCH_ADMIN') throw forbidden('Admins only');
+  const db = getDb();
+  const F = models.AssistantFeedback;
+  const [up, down, recent] = await Promise.all([
+    F.countDocuments({ rating: 'UP' }).session(sess(db)),
+    F.countDocuments({ rating: 'DOWN' }).session(sess(db)),
+    F.find({ rating: 'DOWN' }, { question: 1, reply: 1, comment: 1, mode: 1, topic: 1, lang: 1, created_at: 1 }).sort({ created_at: -1 }).limit(10).session(sess(db)).lean(),
+  ]);
+  res.json({
+    up,
+    down,
+    recentDown: recent.map((r) => ({ id: r._id, question: r.question, reply: r.reply, comment: r.comment, mode: r.mode, topic: r.topic, lang: r.lang, createdAt: time.toApi(r.created_at) })),
+  });
 });
 
 module.exports = router;

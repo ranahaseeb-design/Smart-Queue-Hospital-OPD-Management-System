@@ -95,8 +95,14 @@ These change how the system is presented, not what it does; each shows real data
   patient confirms (normal `POST /tokens`) and OPD timings from the doctor schedules plus the
   documents to bring. English and Roman Urdu. Emergency red flags are fixed rules (Emergency Alert
   card with Rescue 1122 / Edhi 115), never the model; it states it routes and does not diagnose.
-  Needs `ANTHROPIC_API_KEY` in `backend/.env`; without it the quick actions and symptom routing run
-  the same tools directly and the drawer shows "chat AI offline". Free-form chat needs the key.
+  It also lists branches and doctors (today's availability and predicted wait), shows the patient's
+  appointments and proposes cancelling a waiting token. Answers stream (SSE, Stop button); each can
+  be copied, read aloud, rated (stored in `assistant_feedback`, admin summary endpoint) or
+  regenerated; voice input uses the browser's speech recognition where available.
+  Needs `ANTHROPIC_API_KEY` in `backend/.env` for open-topic questions; without it an offline
+  engine (`services/assistant/conversation.js`: small talk, FAQ, entity extraction) answers
+  greetings, "how are you", how-it-works questions and every live-data question, and the drawer
+  shows "chat AI offline".
 
 ## Not implemented
 

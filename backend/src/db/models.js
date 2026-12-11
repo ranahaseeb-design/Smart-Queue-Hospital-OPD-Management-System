@@ -269,6 +269,26 @@ const Feedback = model(
   [[{ visit_id: 1 }, { unique: true, name: 'uq_feedback_visit' }]]
 );
 
+/** Thumbs up / down on a Care Navigator answer (no patient data beyond the optional user id). */
+const AssistantFeedback = model(
+  'AssistantFeedback',
+  'assistant_feedback',
+  'assistant_feedback_id',
+  {
+    _id: intId,
+    user_id: ref,
+    rating: oneOf(['UP', 'DOWN']),
+    question: nullableStr,
+    reply: nullableStr,
+    comment: nullableStr,
+    mode: oneOf(['ai', 'offline']),
+    topic: nullableStr,
+    lang: oneOf(['en', 'ur']),
+    created_at: { type: Date, required: true },
+  },
+  [[{ created_at: -1 }], [{ rating: 1 }]]
+);
+
 const Forecast = model(
   'Forecast',
   'forecasts',
@@ -319,7 +339,7 @@ const Counter = model('Counter', 'counters', 'name', { _id: { type: String, requ
 /** Every model, in dependency order (masters first). */
 const ALL_MODELS = [
   Branch, User, Department, ServicePoint, Doctor, DoctorSchedule, StaffAssignment, Visit, Appointment, Token,
-  QueueEvent, WaitPrediction, Notification, Feedback, Forecast, ModelVersion, Setting, Counter,
+  QueueEvent, WaitPrediction, Notification, Feedback, AssistantFeedback, Forecast, ModelVersion, Setting, Counter,
 ];
 /** Models whose _id comes from the counters collection. */
 const COUNTED_MODELS = ALL_MODELS.filter((m) => ![ModelVersion, Setting, Counter].includes(m));
@@ -339,6 +359,7 @@ module.exports = {
   WaitPrediction,
   Notification,
   Feedback,
+  AssistantFeedback,
   Forecast,
   ModelVersion,
   Setting,

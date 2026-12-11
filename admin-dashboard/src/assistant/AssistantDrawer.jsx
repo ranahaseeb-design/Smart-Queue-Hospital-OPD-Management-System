@@ -1,33 +1,47 @@
-// Smart OPD Care Navigator drawer (380 px panel; full screen on phones). Every answer comes from
-// POST /api/ai-assistant/chat: Claude with live tools, or — without a Claude key — the same live
-// tools behind the quick actions ("offline" mode). Cards under each reply are real data with real
+// Smart OPD Care Navigator drawer (380 px panel, expandable; full screen on phones). Every answer is
+// streamed from POST /api/ai-assistant/chat/stream: Claude with live tools, or — without a Claude
+// key — the offline engine (small talk, FAQ and the same live tools). Cards under each reply are real data with real
 // actions: open a token pass, book here, confirm & get token, call 1122, sign in.
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { AnimatePresence, motion, useReducedMotion } from 'framer-motion';
 import {
   AlertTriangle,
+  ArrowDown,
   ArrowUp,
   BrainCircuit,
   Building2,
   CalendarClock,
+  Check,
   CheckCircle2,
   Clock,
+  Copy,
   FileText,
   LogIn,
   MapPin,
+  Maximize2,
+  Mic,
+  MicOff,
+  Minimize2,
   Navigation,
   Phone,
+  RefreshCw,
   RotateCcw,
   Sparkles,
+  Square,
   Stethoscope,
+  ThumbsDown,
+  ThumbsUp,
   Ticket,
   Trash2,
+  Volume2,
+  VolumeX,
   X,
+  XCircle,
 } from 'lucide-react';
 import { AREAS } from '../patient/geo.js';
 import { assistantApi, storedPatientUser } from './assistantApi.js';
-import { QUICK_ACTIONS, UI_TEXT, engineLabel, historyForServer, parseReply, waitLabel } from './format.js';
+import { QUICK_ACTIONS, UI_TEXT, clockTime, engineLabel, historyForServer, parseReply, plainText, waitLabel } from './format.js';
 
 const CHAT_KEY = 'smartopd.assistant.chat';
 const LANG_KEY = 'smartopd.assistant.lang';
@@ -37,7 +51,7 @@ const newId = () => `${Date.now().toString(36)}-${(idSeq += 1)}`;
 function loadChat() {
   try {
     const list = JSON.parse(window.sessionStorage.getItem(CHAT_KEY) || '[]');
-    return Array.isArray(list) ? list.filter((m) => m && !m.pendingError) : [];
+    return Array.isArray(list) ? list.filter((m) => m && !m.pendingError && !m.streaming) : [];
   } catch {
     return [];
   }
@@ -367,6 +381,127 @@ function NoticeCard({ card, act }) {
   );
 }
 
+function BranchListCard({ card, lang, act, busy }) {
+  return (
+    <div className="sa-card sa-card--stack">
+      {card.items.map((b) => (
+        <div key={b.branchId} className="sa-branch">
+          <div className="sa-route-head">
+            <b><Building2 size={14} aria-hidden="true" /> {b.name}</b>
+            <span className="sa-chip">{b.waitingNow} {lang === 'ur' ? 'intezar mein' : 'waiting'}</span>
+          </div>
+          <small>{b.address}{b.distanceKm !== null && b.distanceKm !== undefined ? ` · ${b.distanceKm} km` : ''}</small>
+          <div className="sa-chips sa-chips--tight">
+            {b.specialties.map((s) => (
+              <button key={s} type="button" className="sa-chip-btn" disabled={busy} onClick={() => act.intent('book_token', { specialty: s, branchName: b.name }, lang === 'ur' ? `${b.name} mein ${s} ka token` : `Book ${s} at ${b.name}`)}>{s}</button>
+            ))}
+          </div>
+          <a className="sa-linkbtn" href={b.mapUrl} target="_blank" rel="noopener noreferrer"><MapPin size={12} aria-hidden="true" /> {lang === 'ur' ? 'Naqsha kholein' : 'Open in Maps'}</a>
+        </div>
+      ))}
+    </div>
+  );
+}
+
+function DoctorsCard({ card, lang, act, busy }) {
+  const reasons = UNAVAILABLE[lang] || UNAVAILABLE.en;
+  return (
+    <div className="sa-card">
+      <div className="sa-card-head">
+        <span className="sa-card-title"><Stethoscope size={15} aria-hidden="true" /> {lang === 'ur' ? 'Doctors' : 'Doctors'}{card.specialty ? ` · ${card.specialty}` : ''}{card.branchName ? ` · ${card.branchName}` : ''}</span>
+      </div>
+      {card.items.length === 0 ? (
+        <p className="sa-card-muted">{lang === 'ur' ? 'Koi doctor nahi mila.' : 'No doctor found.'}</p>
+      ) : (
+        <ul className="sa-doctors">
+          {card.items.map((d) => (
+            <li key={d.doctorId}>
+              <span className="sa-rank-main">
+                <b>{d.name}</b>
+                <small>{[d.specialty, d.branchName, d.room, d.session].filter(Boolean).join(' · ')}</small>
+                {!d.acceptingNow && <small className="sa-muted-line">{reasons[d.unavailableReason] || (lang === 'ur' ? 'Abhi token nahi' : 'Not taking tokens now')}</small>}
+              </span>
+              {d.acceptingNow ? (
+                <>
+                  <span className="sa-rank-wait" title={lang === 'ur' ? `${d.queueLength} line mein` : `${d.queueLength} in queue`}>{waitLabel(d.predictedWaitMinutes, lang)}</span>
+                  <button type="button" className="sa-btn sa-btn--mini" disabled={busy} onClick={() => act.intent('book_token', { doctorId: d.doctorId }, lang === 'ur' ? `${d.name} ka token` : `Book with ${d.name}`)}>
+                    {lang === 'ur' ? 'Book' : 'Book'}
+                  </button>
+                </>
+              ) : null}
+            </li>
+          ))}
+        </ul>
+      )}
+    </div>
+  );
+}
+
+function AppointmentsCard({ card, lang, act }) {
+  return (
+    <div className="sa-card sa-card--stack">
+      {card.items.length === 0 ? (
+        <p className="sa-card-muted">{lang === 'ur' ? 'Koi aane wali appointment nahi.' : 'No upcoming appointments.'}</p>
+      ) : (
+        card.items.map((a) => (
+          <div key={a.id} className="sa-branch">
+            <div className="sa-route-head">
+              <b><CalendarClock size={14} aria-hidden="true" /> {a.slotStart.replace('T', ' ').slice(0, 16)}</b>
+              <span className="sa-chip">{a.status.replace('_', ' ')}</span>
+            </div>
+            <small>{a.doctor} · {a.specialty} · {a.branch}</small>
+          </div>
+        ))
+      )}
+      <button type="button" className="sa-btn sa-btn--ghost sa-btn--sm" onClick={() => act.go('/patient/appointments')}>
+        <CalendarClock size={14} aria-hidden="true" /> {lang === 'ur' ? 'Appointments page kholein' : 'Open Appointments'}
+      </button>
+    </div>
+  );
+}
+
+function CancelCard({ card, lang, act }) {
+  const [asking, setAsking] = useState(null);
+  const [state, setState] = useState({}); // id -> 'working' | 'done' | error text
+  const cancel = async (tk) => {
+    setAsking(null);
+    setState((s) => ({ ...s, [tk.id]: 'working' }));
+    const result = await act.cancelToken(tk);
+    setState((s) => ({ ...s, [tk.id]: result === true ? 'done' : result }));
+  };
+  if (!card.items.length) {
+    return <div className="sa-card"><p className="sa-card-muted">{lang === 'ur' ? 'Koi waiting token nahi.' : 'No waiting token to cancel.'}</p></div>;
+  }
+  return (
+    <div className="sa-card sa-card--stack">
+      {card.items.map((tk) => {
+        const st = state[tk.id];
+        return (
+          <div key={tk.id} className="sa-token">
+            <div className="sa-token-top">
+              <span className="sa-token-no">{tk.displayNumber}</span>
+              {st === 'done' && <span className="sa-chip sa-chip--cancelled">{lang === 'ur' ? 'Cancel ho gaya' : 'Cancelled'}</span>}
+            </div>
+            <p className="sa-card-muted">{[tk.doctor, tk.room, tk.branch].filter(Boolean).join(' · ')}{tk.position ? ` · #${tk.position}` : ''}</p>
+            {st && st !== 'working' && st !== 'done' && <p className="sa-card-error" role="alert">{st}</p>}
+            {st !== 'done' && (asking === tk.id ? (
+              <div className="sa-confirm">
+                <span>{lang === 'ur' ? `${tk.displayNumber} cancel karein? Yeh wapas nahi hoga.` : `Cancel ${tk.displayNumber}? This cannot be undone.`}</span>
+                <button type="button" className="sa-btn sa-btn--danger sa-btn--sm" onClick={() => cancel(tk)}>{lang === 'ur' ? 'Haan, cancel' : 'Yes, cancel'}</button>
+                <button type="button" className="sa-btn sa-btn--ghost sa-btn--sm" onClick={() => setAsking(null)}>{lang === 'ur' ? 'Nahi' : 'Keep it'}</button>
+              </div>
+            ) : (
+              <button type="button" className="sa-btn sa-btn--ghost sa-btn--sm" disabled={st === 'working'} onClick={() => setAsking(tk.id)}>
+                {st === 'working' ? <span className="sa-spinner" aria-hidden="true" /> : <XCircle size={14} aria-hidden="true" />} {lang === 'ur' ? 'Token cancel karein' : 'Cancel token'}
+              </button>
+            ))}
+          </div>
+        );
+      })}
+    </div>
+  );
+}
+
 function Card(props) {
   switch (props.card.type) {
     case 'tokens': return <TokensCard {...props} />;
@@ -377,9 +512,59 @@ function Card(props) {
     case 'timings': return <TimingsCard {...props} />;
     case 'signin': return <SignInCard {...props} />;
     case 'notice': return <NoticeCard {...props} />;
+    case 'branchlist': return <BranchListCard {...props} />;
+    case 'doctors': return <DoctorsCard {...props} />;
+    case 'appointments': return <AppointmentsCard {...props} />;
+    case 'cancel': return <CancelCard {...props} />;
     default: return null;
   }
 }
+
+// ---- message toolbar -------------------------------------------------------------------------------
+function MessageTools({ m, t, lang, canRegenerate, busy, onRegenerate, onFeedback, speakingId, onSpeak }) {
+  const [copied, setCopied] = useState(false);
+  const copy = async () => {
+    try {
+      await navigator.clipboard.writeText(plainText(m.text));
+      setCopied(true);
+      window.setTimeout(() => setCopied(false), 1600);
+    } catch {
+      /* clipboard blocked */
+    }
+  };
+  const canSpeak = typeof window !== 'undefined' && 'speechSynthesis' in window;
+  const speaking = speakingId === m.id;
+  return (
+    <div className="sa-tools" role="group" aria-label={lang === 'ur' ? 'Jawab ke options' : 'Answer options'}>
+      <span className="sa-time">{clockTime(m.at)}</span>
+      <button type="button" className="sa-tool" onClick={copy} aria-label={copied ? t.copied : t.copy} title={copied ? t.copied : t.copy}>
+        {copied ? <Check size={14} /> : <Copy size={14} />}
+      </button>
+      {canSpeak && (
+        <button type="button" className={`sa-tool${speaking ? ' is-on' : ''}`} onClick={() => onSpeak(m)} aria-label={speaking ? t.stopSpeaking : t.speak} title={speaking ? t.stopSpeaking : t.speak} aria-pressed={speaking}>
+          {speaking ? <VolumeX size={14} /> : <Volume2 size={14} />}
+        </button>
+      )}
+      {!m.local && (
+        <>
+          <button type="button" className={`sa-tool${m.feedback === 'up' ? ' is-on' : ''}`} onClick={() => onFeedback(m, 'up')} disabled={Boolean(m.feedback)} aria-label={t.good} title={m.feedback ? t.thanksFeedback : t.good} aria-pressed={m.feedback === 'up'}>
+            <ThumbsUp size={14} />
+          </button>
+          <button type="button" className={`sa-tool${m.feedback === 'down' ? ' is-on' : ''}`} onClick={() => onFeedback(m, 'down')} disabled={Boolean(m.feedback)} aria-label={t.bad} title={m.feedback ? t.thanksFeedback : t.bad} aria-pressed={m.feedback === 'down'}>
+            <ThumbsDown size={14} />
+          </button>
+        </>
+      )}
+      {canRegenerate && (
+        <button type="button" className="sa-tool" onClick={onRegenerate} disabled={busy} aria-label={t.regenerate} title={t.regenerate}>
+          <RefreshCw size={14} />
+        </button>
+      )}
+    </div>
+  );
+}
+
+const SpeechRecognitionImpl = typeof window !== 'undefined' ? window.SpeechRecognition || window.webkitSpeechRecognition : null;
 
 // ---- drawer -----------------------------------------------------------------------------------------
 export default function AssistantDrawer({ open, onClose, placement, pending, onPendingDone }) {
@@ -389,11 +574,18 @@ export default function AssistantDrawer({ open, onClose, placement, pending, onP
   const [messages, setMessages] = useState(loadChat);
   const [input, setInput] = useState('');
   const [busy, setBusy] = useState(false);
+  const [toolLabel, setToolLabel] = useState(null);
   const [confirming, setConfirming] = useState(null);
   const [engine, setEngine] = useState(null); // 'ai' | 'offline' | null (unknown)
   const [location, setLocationState] = useState(null); // in memory only (NFR-05)
+  const [wide, setWide] = useState(false);
+  const [atBottom, setAtBottom] = useState(true);
+  const [listening, setListening] = useState(false);
+  const [speakingId, setSpeakingId] = useState(null);
   const listRef = useRef(null);
   const inputRef = useRef(null);
+  const abortRef = useRef(null);
+  const recogRef = useRef(null);
   const user = storedPatientUser();
   const t = UI_TEXT[lang];
 
@@ -420,56 +612,192 @@ export default function AssistantDrawer({ open, onClose, placement, pending, onP
     };
   }, [open, onClose]);
 
+  // Closing the drawer stops an answer in progress, the microphone and read-aloud.
   useEffect(() => {
-    const el = listRef.current;
-    if (el && typeof el.scrollTo === 'function') el.scrollTo({ top: el.scrollHeight, behavior: reduce ? 'auto' : 'smooth' });
-  }, [messages, busy, reduce]);
+    if (open) return undefined;
+    abortRef.current?.abort();
+    recogRef.current?.abort?.();
+    if (typeof window !== 'undefined' && 'speechSynthesis' in window) window.speechSynthesis.cancel();
+    return undefined;
+  }, [open]);
+  useEffect(() => () => {
+    abortRef.current?.abort();
+    recogRef.current?.abort?.();
+    if (typeof window !== 'undefined' && 'speechSynthesis' in window) window.speechSynthesis.cancel();
+  }, []);
 
-  /** POST the conversation (already holding the new user turn) and append the answer. */
+  const scrollToBottom = useCallback(
+    (smooth = true) => {
+      const el = listRef.current;
+      if (el && typeof el.scrollTo === 'function') el.scrollTo({ top: el.scrollHeight, behavior: smooth && !reduce ? 'smooth' : 'auto' });
+    },
+    [reduce]
+  );
+  // Follow the conversation only while the reader is at the bottom (reading older answers is not interrupted).
+  useEffect(() => {
+    if (atBottom) scrollToBottom(!busy);
+  }, [messages, busy, toolLabel, atBottom, scrollToBottom]);
+  // Only the reader scrolling up stops the auto-follow; content growing under a streaming answer
+  // (or a smooth scroll still running) does not.
+  const lastTopRef = useRef(0);
+  const onScroll = () => {
+    const el = listRef.current;
+    if (!el) return;
+    const nearBottom = el.scrollHeight - el.scrollTop - el.clientHeight < 80;
+    if (nearBottom) setAtBottom(true);
+    else if (el.scrollTop < lastTopRef.current - 4) setAtBottom(false);
+    lastTopRef.current = el.scrollTop;
+  };
+
+  /** Send the conversation (already holding the new user turn) and stream the answer into it. */
   const request = useCallback(
     async (conversation, { intent = null, params = null, loc = location } = {}) => {
       setBusy(true);
+      setToolLabel(null);
+      setAtBottom(true);
+      const controller = new AbortController();
+      abortRef.current = controller;
+      const botId = newId();
+      const question = [...conversation].reverse().find((m) => m.role === 'user')?.text || '';
+      let started = false;
+      // State updaters stay pure (React may run them twice): the placeholder is added once, then patched.
+      const placeholder = { id: botId, role: 'assistant', text: '', cards: [], streaming: true, at: Date.now(), question };
+      const patchBot = (fn) => {
+        if (!started) {
+          started = true;
+          setMessages((prev) => (prev.some((m) => m.id === botId) ? prev : [...prev, placeholder]));
+        }
+        setMessages((prev) => prev.map((m) => (m.id === botId ? fn(m) : m)));
+      };
+      setMessages(conversation);
       try {
-        const res = await assistantApi.chat({
-          messages: historyForServer(conversation),
-          intent: intent || undefined,
-          params: params || undefined,
-          lang,
-          location: loc ? { lat: loc.lat, lng: loc.lng } : undefined,
-        });
+        const res = await assistantApi.chatStream(
+          {
+            messages: historyForServer(conversation),
+            intent: intent || undefined,
+            params: params || undefined,
+            lang,
+            location: loc ? { lat: loc.lat, lng: loc.lng } : undefined,
+          },
+          {
+            signal: controller.signal,
+            onDelta: (text) => patchBot((m) => ({ ...m, text: m.text + text })),
+            onTool: (name) => setToolLabel(t.tools[name] || t.thinking),
+            onReset: () => started && patchBot((m) => ({ ...m, text: '' })),
+          }
+        );
         if (res.mode === 'ai') setEngine('ai');
         else if (res.notice) setEngine('offline');
-        setMessages([
-          ...conversation,
-          { id: newId(), role: 'assistant', text: res.reply, cards: res.cards || [], emergency: res.emergency || null, notice: res.notice || null, mode: res.mode },
-        ]);
+        patchBot((m) => ({
+          ...m,
+          text: res.reply,
+          cards: res.cards || [],
+          emergency: res.emergency || null,
+          notice: res.notice || null,
+          mode: res.mode,
+          topic: res.topic || null,
+          streaming: false,
+        }));
       } catch (err) {
-        setMessages([
-          ...conversation,
-          { id: newId(), role: 'assistant', local: true, pendingError: true, text: err.message, retry: { intent, params } },
-        ]);
+        if (controller.signal.aborted) {
+          // Stopped by the patient: keep what was written so far.
+          setMessages((prev) => {
+            const bot = prev.find((m) => m.id === botId);
+            if (bot && bot.text.trim()) return prev.map((m) => (m.id === botId ? { ...m, text: `${m.text.trim()} …`, streaming: false, stopped: true, local: true } : m));
+            return [...prev.filter((m) => m.id !== botId), { id: botId, role: 'assistant', local: true, text: t.stopped, at: Date.now() }];
+          });
+        } else {
+          setMessages((prev) => [
+            ...prev.filter((m) => m.id !== botId),
+            { id: botId, role: 'assistant', local: true, pendingError: true, text: err.message, retry: { intent, params }, at: Date.now() },
+          ]);
+        }
       } finally {
+        if (abortRef.current === controller) abortRef.current = null;
         setBusy(false);
+        setToolLabel(null);
       }
     },
-    [lang, location]
+    [lang, location, t]
   );
 
   const send = useCallback(
     ({ text, intent = null, params = null, loc } = {}) => {
       const body = String(text || '').trim();
       if (!body || busy) return;
-      const next = [...messages.filter((m) => !m.pendingError), { id: newId(), role: 'user', text: body }];
-      setMessages(next);
+      const next = [...messages.filter((m) => !m.pendingError), { id: newId(), role: 'user', text: body, at: Date.now(), intent, params }];
       request(next, { intent, params, loc });
     },
     [busy, messages, request]
   );
 
+  const stop = () => abortRef.current?.abort();
+
   const retry = (msg) => {
     const conversation = messages.filter((m) => m.id !== msg.id);
-    setMessages(conversation);
     request(conversation, msg.retry || {});
+  };
+
+  /** Ask the last question again (drops the last answer). */
+  const regenerate = () => {
+    let i = messages.length - 1;
+    while (i >= 0 && messages[i].role !== 'user') i -= 1;
+    if (i < 0 || busy) return;
+    const lastUser = messages[i];
+    request(messages.slice(0, i + 1), { intent: lastUser.intent || null, params: lastUser.params || null });
+  };
+
+  const feedback = (m, rating) => {
+    setMessages((prev) => prev.map((x) => (x.id === m.id ? { ...x, feedback: rating } : x)));
+    assistantApi
+      .feedback({ rating, question: (m.question || '').slice(0, 2000), reply: plainText(m.text).slice(0, 6000), mode: m.mode === 'ai' ? 'ai' : 'offline', topic: m.topic || undefined, lang })
+      .catch(() => {
+        /* feedback is best effort */
+      });
+  };
+
+  const speak = (m) => {
+    if (!('speechSynthesis' in window)) return;
+    const synth = window.speechSynthesis;
+    synth.cancel();
+    if (speakingId === m.id) {
+      setSpeakingId(null);
+      return;
+    }
+    const u = new window.SpeechSynthesisUtterance(plainText(m.text).replace(/^- /gm, ''));
+    u.lang = lang === 'ur' ? 'ur-PK' : 'en-US';
+    u.rate = 1;
+    u.onend = () => setSpeakingId((id) => (id === m.id ? null : id));
+    u.onerror = u.onend;
+    setSpeakingId(m.id);
+    synth.speak(u);
+  };
+
+  const toggleVoice = () => {
+    if (!SpeechRecognitionImpl) return;
+    if (listening) {
+      recogRef.current?.stop();
+      return;
+    }
+    const r = new SpeechRecognitionImpl();
+    r.lang = lang === 'ur' ? 'ur-PK' : 'en-US';
+    r.interimResults = true;
+    r.maxAlternatives = 1;
+    const base = input ? `${input.trim()} ` : '';
+    r.onresult = (e) => {
+      let text = '';
+      for (let i = 0; i < e.results.length; i += 1) text += e.results[i][0].transcript;
+      setInput((base + text).slice(0, 2000));
+    };
+    r.onend = () => {
+      setListening(false);
+      recogRef.current = null;
+      inputRef.current?.focus();
+    };
+    r.onerror = r.onend;
+    recogRef.current = r;
+    setListening(true);
+    r.start();
   };
 
   const runQuick = useCallback(
@@ -497,6 +825,8 @@ export default function AssistantDrawer({ open, onClose, placement, pending, onP
     }
   };
 
+  const localReply = (text, cards = []) => setMessages((prev) => [...prev, { id: newId(), role: 'assistant', local: true, text, cards, at: Date.now() }]);
+
   const act = {
     intent: (intent, params, label) => send({ text: label, intent, params }),
     openToken: (id) => go(`/token/${id}`),
@@ -515,6 +845,17 @@ export default function AssistantDrawer({ open, onClose, placement, pending, onP
         loc,
       });
     },
+    /** Cancel a waiting token after the patient confirmed it in the card. Returns true or an error text. */
+    cancelToken: async (tk) => {
+      try {
+        await assistantApi.cancelToken(tk.id);
+        localReply(lang === 'ur' ? `Token **${tk.displayNumber}** cancel ho gaya.` : `Token **${tk.displayNumber}** has been cancelled.`);
+        return true;
+      } catch (err) {
+        if (err.status === 401 || err.status === 403) return lang === 'ur' ? 'Sign in karein, phir dobara koshish karein.' : 'Please sign in, then try again.';
+        return err.message;
+      }
+    },
     confirm: async (p) => {
       setConfirming(p.doctorId);
       try {
@@ -524,40 +865,33 @@ export default function AssistantDrawer({ open, onClose, placement, pending, onP
           lang === 'ur'
             ? `Token **${token.displayNumber}** ban gaya: ${token.doctor?.fullName || p.doctorName}, ${token.servicePoint?.name || p.room}, ${token.branch?.name || p.branchName}. Number ${token.position ?? '-'}, andaazan intezar ${waitLabel(wait, 'ur')}.`
             : `Token **${token.displayNumber}** issued with ${token.doctor?.fullName || p.doctorName}, ${token.servicePoint?.name || p.room}, ${token.branch?.name || p.branchName}. Position ${token.position ?? '-'}, predicted wait ${waitLabel(wait, 'en')}.`;
-        setMessages((prev) => [
-          ...prev,
+        localReply(text, [
           {
-            id: newId(),
-            role: 'assistant',
-            text,
-            cards: [
+            type: 'tokens',
+            items: [
               {
-                type: 'tokens',
-                items: [
-                  {
-                    id: token.id,
-                    displayNumber: token.displayNumber,
-                    status: token.status,
-                    position: token.position,
-                    patientsAhead: token.patientsAhead,
-                    estimatedWaitMinutes: wait,
-                    doctor: token.doctor?.fullName || null,
-                    room: token.servicePoint?.name || null,
-                    branch: token.branch?.name || null,
-                    nowServing: token.nowServing?.displayNumber || null,
-                  },
-                ],
+                id: token.id,
+                displayNumber: token.displayNumber,
+                status: token.status,
+                position: token.position,
+                patientsAhead: token.patientsAhead,
+                estimatedWaitMinutes: wait,
+                doctor: token.doctor?.fullName || null,
+                room: token.servicePoint?.name || null,
+                branch: token.branch?.name || null,
+                nowServing: token.nowServing?.displayNumber || null,
               },
             ],
           },
         ]);
       } catch (err) {
-        setMessages((prev) => [
-          ...prev,
-          err.status === 401 || err.status === 403
-            ? { id: newId(), role: 'assistant', local: true, text: lang === 'ur' ? 'Token ke liye patient portal mein sign in karein.' : 'Please sign in to the patient portal to get a token.', cards: [{ type: 'signin', text: lang === 'ur' ? 'Sign in karein, phir dobara book karein.' : 'Sign in, then book again.' }] }
-            : { id: newId(), role: 'assistant', local: true, text: err.message, cards: [] },
-        ]);
+        if (err.status === 401 || err.status === 403) {
+          localReply(lang === 'ur' ? 'Token ke liye patient portal mein sign in karein.' : 'Please sign in to the patient portal to get a token.', [
+            { type: 'signin', text: lang === 'ur' ? 'Sign in karein, phir dobara book karein.' : 'Sign in, then book again.' },
+          ]);
+        } else {
+          localReply(err.message);
+        }
       } finally {
         setConfirming(null);
       }
@@ -565,6 +899,8 @@ export default function AssistantDrawer({ open, onClose, placement, pending, onP
   };
 
   const clear = () => {
+    if ('speechSynthesis' in window) window.speechSynthesis.cancel();
+    setSpeakingId(null);
     setMessages([]);
     setInput('');
     inputRef.current?.focus();
@@ -573,7 +909,8 @@ export default function AssistantDrawer({ open, onClose, placement, pending, onP
   const submit = (e) => {
     e.preventDefault();
     const text = input.trim();
-    if (!text) return;
+    if (!text || busy) return;
+    if (listening) recogRef.current?.stop();
     setInput('');
     send({ text });
   };
@@ -593,12 +930,18 @@ export default function AssistantDrawer({ open, onClose, placement, pending, onP
         exit: { opacity: 0, y: 24, scale: 0.96 },
       };
 
+  const lastBotIdx = (() => {
+    for (let i = messages.length - 1; i >= 0; i -= 1) if (messages[i].role === 'assistant') return i;
+    return -1;
+  })();
+  const streamingNow = messages.some((m) => m.streaming);
+
   return (
     <AnimatePresence>
       {open && (
         <motion.section
           key="drawer"
-          className="sa-drawer"
+          className={`sa-drawer${wide ? ' is-wide' : ''}`}
           role="dialog"
           aria-modal="false"
           aria-label={t.title}
@@ -615,6 +958,9 @@ export default function AssistantDrawer({ open, onClose, placement, pending, onP
                   {engine === 'offline' ? t.badgeOffline : t.badgeAi}
                 </span>
               </div>
+              <button type="button" className="sa-icon-btn sa-hide-phone" onClick={() => setWide((v) => !v)} aria-label={wide ? t.collapse : t.expand} title={wide ? t.collapse : t.expand}>
+                {wide ? <Minimize2 size={16} /> : <Maximize2 size={16} />}
+              </button>
               <button type="button" className="sa-icon-btn" onClick={onClose} aria-label={t.close}>
                 <X size={18} />
               </button>
@@ -634,7 +980,7 @@ export default function AssistantDrawer({ open, onClose, placement, pending, onP
             </div>
           </header>
 
-          <div className="sa-body" ref={listRef} aria-live="polite">
+          <div className="sa-body" ref={listRef} onScroll={onScroll} aria-live="polite" aria-busy={busy}>
             <div className="sa-msg sa-msg--bot">
               <div className="sa-bubble"><p>{t.greeting(user?.fullName?.split(' ')[0])}</p></div>
             </div>
@@ -673,19 +1019,36 @@ export default function AssistantDrawer({ open, onClose, placement, pending, onP
                     </button>
                   </div>
                 ) : (
-                  <div className="sa-bubble"><ReplyText text={m.text} /></div>
+                  <div className={`sa-bubble${m.streaming ? ' is-streaming' : ''}`}>
+                    <ReplyText text={m.text} />
+                    {m.streaming && <span className="sa-caret" aria-hidden="true" />}
+                  </div>
                 )}
+                {m.role === 'user' && m.at && <span className="sa-time sa-time--user">{clockTime(m.at)}</span>}
                 {m.notice && !messages.slice(0, idx).some((x) => x.notice) && <p className="sa-notice-line">{m.notice.text}</p>}
                 {m.cards?.map((c, i) => (
                   <Card key={`${c.type}-${i}`} card={c} lang={lang} act={act} busy={busy} location={location} confirming={confirming === c.proposal?.doctorId} />
                 ))}
+                {m.role === 'assistant' && !m.pendingError && !m.streaming && m.text && (
+                  <MessageTools
+                    m={m}
+                    t={t}
+                    lang={lang}
+                    busy={busy}
+                    canRegenerate={idx === lastBotIdx && !m.local && !busy}
+                    onRegenerate={regenerate}
+                    onFeedback={feedback}
+                    speakingId={speakingId}
+                    onSpeak={speak}
+                  />
+                )}
               </motion.div>
             ))}
-            {busy && (
-              <div className="sa-msg sa-msg--bot" aria-label={t.thinking}>
+            {busy && !streamingNow && (
+              <div className="sa-msg sa-msg--bot" aria-label={toolLabel || t.thinking}>
                 <div className="sa-bubble sa-typing">
                   <span /><span /><span />
-                  <em>{t.thinking}</em>
+                  <em>{toolLabel || t.thinking}</em>
                 </div>
               </div>
             )}
@@ -698,6 +1061,27 @@ export default function AssistantDrawer({ open, onClose, placement, pending, onP
             )}
           </div>
 
+          <AnimatePresence>
+            {!atBottom && (
+              <motion.button
+                key="down"
+                type="button"
+                className="sa-jump"
+                onClick={() => {
+                  setAtBottom(true);
+                  scrollToBottom();
+                }}
+                aria-label={t.scrollDown}
+                title={t.scrollDown}
+                initial={reduce ? { opacity: 0 } : { opacity: 0, y: 8 }}
+                animate={{ opacity: 1, y: 0 }}
+                exit={reduce ? { opacity: 0 } : { opacity: 0, y: 8 }}
+              >
+                <ArrowDown size={16} />
+              </motion.button>
+            )}
+          </AnimatePresence>
+
           <form className="sa-input" onSubmit={submit}>
             <textarea
               ref={inputRef}
@@ -706,12 +1090,24 @@ export default function AssistantDrawer({ open, onClose, placement, pending, onP
               maxLength={2000}
               onChange={(e) => setInput(e.target.value)}
               onKeyDown={onKeyDown}
-              placeholder={t.placeholder}
+              placeholder={listening ? t.listening : t.placeholder}
               aria-label={t.placeholder}
             />
-            <button type="submit" className="sa-send" disabled={!input.trim() || busy} aria-label={t.send}>
-              <ArrowUp size={18} />
-            </button>
+            {input.length > 1500 && <span className="sa-count" aria-live="polite">{input.length}/2000</span>}
+            {SpeechRecognitionImpl && (
+              <button type="button" className={`sa-mic${listening ? ' is-on' : ''}`} onClick={toggleVoice} disabled={busy} aria-label={listening ? t.listening : t.voice} title={listening ? t.listening : t.voice} aria-pressed={listening}>
+                {listening ? <MicOff size={17} /> : <Mic size={17} />}
+              </button>
+            )}
+            {busy ? (
+              <button type="button" className="sa-send sa-send--stop" onClick={stop} aria-label={t.stop} title={t.stop}>
+                <Square size={14} fill="currentColor" />
+              </button>
+            ) : (
+              <button type="submit" className="sa-send" disabled={!input.trim()} aria-label={t.send}>
+                <ArrowUp size={18} />
+              </button>
+            )}
           </form>
           <p className="sa-foot">{t.disclaimer}</p>
         </motion.section>
