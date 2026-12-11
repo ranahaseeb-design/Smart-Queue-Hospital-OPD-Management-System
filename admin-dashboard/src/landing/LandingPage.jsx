@@ -5,9 +5,10 @@
 // - Live six-room grid and branch routing from the public waiting-room feed (GET /api/display).
 // - Role switcher with a shared highlight (layoutId "activePill").
 import AppLogo from '@staff/components/AppLogo.jsx';
+import SmartOpdAnimatedLogo from '@staff/components/SmartOpdAnimatedLogo.jsx';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
-import { AnimatePresence, motion, useReducedMotion, useScroll, useSpring } from 'framer-motion';
+import { AnimatePresence, motion, useInView, useReducedMotion, useScroll, useSpring } from 'framer-motion';
 import { ArrowRight, BellRing, BrainCircuit, Building2, CheckCircle2, MapPin, MonitorPlay, Navigation, RotateCcw, ShieldCheck, Sparkles, Stethoscope, Ticket } from 'lucide-react';
 import TokenFlap from '@staff/components/TokenFlap.jsx';
 import ThemeToggle from '../components/ThemeToggle.jsx';
@@ -65,6 +66,17 @@ function useBranchFeeds() {
     };
   }, []);
   return feeds;
+}
+
+/** Dark closing band: the animated logo (with LIVE) plays its intro when the band scrolls into view. */
+function CtaLogo() {
+  const ref = useRef(null);
+  const seen = useInView(ref, { once: true, amount: 0.6 });
+  return (
+    <div ref={ref} className="lp-cta-logo">
+      {seen ? <SmartOpdAnimatedLogo size={72} showLive /> : <span className="lp-cta-logo-placeholder" aria-hidden="true" />}
+    </div>
+  );
 }
 
 function Logo() {
@@ -463,7 +475,7 @@ export default function LandingPage() {
       <a className="lp-skip" href="#lp-main">Skip to content</a>
       <ScrollProgress />
       <header className="lp-nav">
-        <Link to="/welcome" className="lp-nav-brand" aria-label="Smart OPD home"><Logo /></Link>
+        <Link to="/welcome" className="lp-nav-brand" aria-label="Smart OPD home"><SmartOpdAnimatedLogo size={40} className="lp-anim-logo" /></Link>
         <nav className="lp-nav-links" aria-label="Page sections">
           <a href="#how">How it works</a>
           <a href="#rooms">Live rooms</a>
@@ -504,6 +516,7 @@ export default function LandingPage() {
         <RoleSwitcher />
 
         <section className="lp-cta" aria-labelledby="lp-cta-title">
+          <CtaLogo />
           <h2 id="lp-cta-title">See it running</h2>
           <p>Open the lobby TV board, take a token as a patient, then call it from the doctor’s screen.</p>
           <div className="lp-hero-actions">

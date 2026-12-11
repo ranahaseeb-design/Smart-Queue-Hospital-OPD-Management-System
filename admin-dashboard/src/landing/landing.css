@@ -220,3 +220,13 @@
   .lp-steps-fill { transition: none; }
   .lp-btn:active, .lp-step.is-active .lp-step-num { transform: none; }
 }
+
+/* Animated logo in the light header (SmartOpdAnimatedLogo is built for dark surfaces). */
+.lp-anim-logo { color: var(--color-text); gap: 10px; }
+.lp-anim-logo .sol-text { font-size: 1.2rem; letter-spacing: -0.03em; text-shadow: none; }
+:root[data-theme='dark'] .lp-anim-logo .sol-text { text-shadow: 0 0 16px rgba(99, 102, 241, 0.45); }
+.lp-nav-brand { text-decoration: none; color: inherit; }
+/* Closing band logo: reserve its height so nothing shifts when the intro mounts. */
+.lp-cta-logo { display: flex; justify-content: center; min-height: 72px; margin-bottom: 18px; }
+.lp-cta-logo .sol-text { font-size: 1.6rem; }
+.lp-cta-logo-placeholder { width: 72px; height: 72px; }
