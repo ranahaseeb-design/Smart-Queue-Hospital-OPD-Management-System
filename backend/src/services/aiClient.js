@@ -4,7 +4,7 @@
  * Prediction and ranking calls use a 1.5 s timeout (fetch + AbortController); on any
  * failure the caller falls back silently (baseline prediction / JS scoring / baseline
  * forecast). A short circuit breaker avoids paying the timeout on every request while
- * the service is down (NFR-02).
+ * the service is down (SR-15).
  */
 const config = require('../config');
 const { aiUnavailable, badRequest, conflict, notFound } = require('../utils/errors');

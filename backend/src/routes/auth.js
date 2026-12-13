@@ -1,10 +1,11 @@
 'use strict';
-/** Auth module (FR-01): register, login, profile. */
+/** Auth module (FR-01): register, login, forgot / reset password, profile. */
 const { createRouter, notFound, tooManyRequests } = require('../utils/errors');
 const config = require('../config');
 const { getDb } = require('../db');
 const { authenticate, signToken } = require('../middleware/auth');
 const userService = require('../services/userService');
+const notificationService = require('../services/notificationService');
 
 const router = createRouter();
 
@@ -44,6 +45,16 @@ router.post('/login', async (req, res) => {
   const db = getDb();
   const row = await userService.login(db, req.body || {});
   res.json({ token: signToken(row), user: await userService.serializeUser(db, row) });
+});
+
+// Forgot password (UC-01 A2). Rate-limited per client address like the walk-in check-in.
+router.post('/forgot-password', async (req, res) => {
+  if (!allowGuest(`reset:${req.ip || 'unknown'}`)) throw tooManyRequests('Too many reset requests. Please try again later.');
+  res.json(await userService.requestPasswordReset(getDb(), req.body || {}, notificationService));
+});
+
+router.post('/reset-password', async (req, res) => {
+  res.json(await userService.resetPassword(getDb(), req.body || {}));
 });
 
 router.get('/me', authenticate, async (req, res) => {

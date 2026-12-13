@@ -199,10 +199,14 @@ function meanMinutes(minutes) {
   return round(seconds / minutes.length / 60, 2);
 }
 
-/** Patient-facing wait wording: "less than 5 min" under 5 minutes, otherwise "about N min". */
+/** Patient-facing wait wording: "less than 5 min" under 5 minutes, otherwise a range such as "8–18 min". */
 function waitText(minutes) {
-  const m = Math.round(Number(minutes) || 0);
-  return m < 5 ? 'less than 5 min' : `about ${m} min`;
+  const m = Math.max(0, Math.round(Number(minutes) || 0));
+  if (m < 5) return 'less than 5 min';
+  // Same range rule as the estimate shown in the apps (FR-06): ±20 %, at least ±5 min.
+  const low = Math.max(0, Math.min(Math.round(m * 0.8), m - 5));
+  const high = Math.max(Math.round(m * 1.2), m + 5);
+  return `${low}–${high} min`;
 }
 
 module.exports = {

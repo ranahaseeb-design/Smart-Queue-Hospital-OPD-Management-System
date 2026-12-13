@@ -7,7 +7,7 @@
  *               reuses a running server; otherwise tries the Windows "MongoDB" service, then starts
  *               mongod itself (detached, so it keeps running after Ctrl+C); initialises rs0 once.
  *   [AI]        FastAPI AI service (Random Forest) on :8000 — ai-service/.venv or venv if present,
- *               else the system Python. Optional: the backend falls back to Eq. 6.2 without it.
+ *               else the system Python. Optional: the backend falls back to Eq. 4.1 without it.
  *   [BACKEND]   Express + Socket.IO API on :4000 (waits for /api/health).
  *   [FRONTEND]  Smart OPD Dashboard (Vite) on :5174 — every role signs in there.
  *
@@ -153,7 +153,7 @@ process.on('SIGHUP', shutdown);
 // Steps
 // ---------------------------------------------------------------------------------------------
 function checkDependencies() {
-  const missing = ['backend', 'admin-dashboard', 'staff-dashboard'].filter((d) => !fs.existsSync(path.join(ROOT, d, 'node_modules')));
+  const missing = ['backend', 'frontend'].filter((d) => !fs.existsSync(path.join(ROOT, d, 'node_modules')));
   for (const dir of missing) {
     log('SETUP', `Installing ${dir} dependencies (first run)…`);
     const r = spawnSync('npm install --no-audit --no-fund', { cwd: path.join(ROOT, dir), shell: true, stdio: 'inherit' });
@@ -312,7 +312,7 @@ function findPython() {
 
 async function startAi() {
   if (process.env.SKIP_AI === '1') {
-    log('AI', 'Skipped (SKIP_AI=1) — waiting times use the Eq. 6.2 baseline.');
+    log('AI', 'Skipped (SKIP_AI=1) — waiting times use the Eq. 4.1 baseline.');
     return;
   }
   if (await httpOk(`http://127.0.0.1:${PORTS.ai}/health`)) {
@@ -321,12 +321,12 @@ async function startAi() {
   }
   const python = findPython();
   if (!python) {
-    log('AI', 'Python not found — the AI service is skipped; the backend uses the Eq. 6.2 baseline.');
+    log('AI', 'Python not found — the AI service is skipped; the backend uses the Eq. 4.1 baseline.');
     return;
   }
   const deps = spawnSync(python, ['-c', 'import fastapi, uvicorn, sklearn, pandas, pymongo, dotenv'], { cwd: path.join(ROOT, 'ai-service'), encoding: 'utf8' });
   if (deps.status !== 0) {
-    log('AI', `Python packages missing — run once:  cd ai-service && ${python} -m pip install -r requirements.txt\nThe backend uses the Eq. 6.2 baseline until then.`);
+    log('AI', `Python packages missing — run once:  cd ai-service && ${python} -m pip install -r requirements.txt\nThe backend uses the Eq. 4.1 baseline until then.`);
     return;
   }
   log('AI', `Starting the AI service with ${python} on :${PORTS.ai}…`);
@@ -357,14 +357,14 @@ async function startFrontend() {
   }
   log('FRONTEND', `Starting the Smart OPD Dashboard (Vite) on :${PORTS.frontend}…`);
   // dev:vite = plain Vite (the folder's own "dev" script points back to this launcher).
-  run('FRONTEND', 'npm', ['run', 'dev:vite'], { cwd: path.join(ROOT, 'admin-dashboard') });
+  run('FRONTEND', 'npm', ['run', 'dev:vite'], { cwd: path.join(ROOT, 'frontend') });
   await waitFor(() => portOpen(PORTS.frontend, 'localhost'), { timeoutMs: 60000 });
   return url;
 }
 
 async function main() {
   console.log(bold('\nSmart OPD — starting the full stack (MongoDB rs0 · AI :8000 · backend :4000 · dashboard :5174)\n'));
-  // npm sets INIT_CWD to the folder `npm run dev` was typed in (root, backend, admin-dashboard, …).
+  // npm sets INIT_CWD to the folder `npm run dev` was typed in (root, backend, frontend, …).
   const from = process.env.INIT_CWD ? path.resolve(process.env.INIT_CWD) : ROOT;
   if (from !== ROOT) log('SETUP', `Started from ${path.relative(ROOT, from) || '.'} — running the whole system from ${ROOT}`);
   checkDependencies();

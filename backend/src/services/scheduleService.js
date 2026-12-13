@@ -208,7 +208,21 @@ async function availability(db, doctor, dateStr, now) {
   return { sessions, session, availableToday: Boolean(session), acceptingNow, unavailableReason, queueLength };
 }
 
+/** Active, bookable doctors that have a session today, with their room and availability. */
+async function doctorsToday(db, now = time.clock.now()) {
+  const ids = await Doctor.distinct('_id', { is_active: true }).session(sess(db));
+  const doctors = [...(await getDoctors(db, ids)).values()].filter(isDoctorBookable);
+  const date = time.formatDate(now);
+  const out = [];
+  for (const d of doctors) {
+    const avail = await availability(db, d, date, now);
+    if (avail.session) out.push({ ...d, session: avail.session, acceptingNow: avail.acceptingNow, queueLength: avail.queueLength });
+  }
+  return out.sort((a, b) => a.doctor_id - b.doctor_id);
+}
+
 module.exports = {
+  doctorsToday,
   getDoctor,
   getDoctors,
   isDoctorBookable,

@@ -10,7 +10,7 @@
  *      * end-of-day closure: unserved WAITING/CALLED/SKIPPED tokens of past days -> NO_SHOW (with
  *        queue events, FR-21), past BOOKED appointments -> NO_SHOW, past OPEN visits -> CLOSED;
  *      * refresh of doctors.avg_consult_minutes = rolling mean of each doctor's last 30 completed
- *        consultations (input of the Eq. 6.2 baseline and the doctor_avg_consult feature).
+ *        consultations (input of the Eq. 4.1 baseline and the doctor_avg_consult feature).
  *  - Every minute: appointment reminders (FR-11) for BOOKED slots starting within
  *    APPOINTMENT_REMINDER_MINUTES (default 60).
  *  - Every minute: scheduled model retraining (FR-22) when settings.retrainSchedule is due.

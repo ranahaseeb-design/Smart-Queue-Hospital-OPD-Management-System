@@ -1,5 +1,5 @@
 'use strict';
-/** Smart branch recommendation (FR-08, FR-09): Eq. 6.3 scoring, haversine, reasons, congestion. */
+/** Smart branch recommendation (FR-08, FR-09): Eq. 4.2 scoring, haversine, reasons, congestion. */
 const { test, before, after } = require('node:test');
 const assert = require('node:assert/strict');
 const { createContext } = require('./helpers');
@@ -8,7 +8,7 @@ const fb = require('../src/services/featureBuilder');
 let ctx;
 let patient;
 
-/** Recompute Eq. 6.3 from the returned items (min-max normalisation, all equal -> 0). */
+/** Recompute Eq. 4.2 from the returned items (min-max normalisation, all equal -> 0). */
 function expectedScores(items, w) {
   const norm = (vals) => {
     const finite = vals.filter((x) => x !== null);
@@ -67,7 +67,7 @@ test('with location: haversine distance, nearest branch flagged in the reason; l
   assert.match(dha.reason, /0 km away \(nearest\)/);
   const expected = expectedScores(res.body.items, res.body.weights);
   res.body.items.forEach((i, k) => assert.ok(Math.abs(i.score - expected[k]) < 1e-3));
-  // NFR-05: coordinates are not persisted anywhere
+  // SR-18: coordinates are not persisted anywhere
   const n = await ctx.models.Notification.countDocuments({ message: { $regex: '31\\.4697' } });
   assert.equal(n, 0);
 });
@@ -117,10 +117,11 @@ test('validation and empty results', async () => {
   assert.deepEqual(new Set(ent.body.items.map((i) => i.branchName)), new Set(['Model Town', 'Johar Town']));
 });
 
-test('patient-facing wait wording matches the app: under 5 minutes reads "less than 5 min"', () => {
+test('patient-facing wait wording matches the app: a range, and "less than 5 min" for short waits', () => {
   const { waitText } = require('../src/utils/time');
   assert.equal(waitText(0), 'less than 5 min');
   assert.equal(waitText(4.4), 'less than 5 min');
-  assert.equal(waitText(12.6), 'about 13 min');
+  assert.equal(waitText(12.6), '8–18 min');
+  assert.equal(waitText(40), '32–48 min');
   assert.equal(waitText(null), 'less than 5 min');
 });

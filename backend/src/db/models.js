@@ -75,9 +75,11 @@ const User = model(
     date_of_birth: nullableStr, // "YYYY-MM-DD"
     priority_category: oneOf(PRIORITY_CATEGORIES, 'NONE'),
     admin_branch_id: ref,
-    fcm_token: nullableStr,
     is_active: bool(true),
     created_at: { type: Date, required: true },
+    // Forgot password (UC-01 A2): SHA-256 of the one-time reset code and its expiry.
+    reset_token_hash: { type: String, default: null },
+    reset_expires_at: { type: Date, default: null },
   },
   [
     [{ email: 1 }, { unique: true, partialFilterExpression: hasString('email'), name: 'uq_users_email' }],
@@ -235,7 +237,7 @@ const WaitPrediction = model(
     predicted_minutes: reqNum,
     model_version: reqStr,
     features: { type: Schema.Types.Mixed, default: null }, // the 14 contract feature keys
-    // Why the Eq. 6.2 baseline was used (null when the Random Forest answered):
+    // Why the Eq. 4.1 baseline was used (null when the Random Forest answered):
     // AI_UNAVAILABLE (service down / no active model) or COLD_START (doctor has too little history).
     baseline_reason: { type: String, default: null },
     created_at: { type: Date, required: true },

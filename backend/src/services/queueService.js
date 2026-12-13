@@ -167,7 +167,7 @@ async function nowServingOf(db, key) {
   return row ? { tokenId: row._id, displayNumber: fb.displayNumber(row.queue_type, row.token_number) } : null;
 }
 
-/** Live department congestion (Eq. 6.5) for today. */
+/** Live department congestion (Eq. 4.3) for today. */
 async function departmentCongestion(db, departmentId, now = time.clock.now()) {
   const date = time.formatDate(now);
   const settings = await settingsService.getSettings(db);
@@ -526,7 +526,7 @@ async function cancelToken(db, user, tokenId, now = time.clock.now()) {
 
 /**
  * POST /tokens/:id/switch — FR-09 "switch my token here", only on the patient's own action
- * (Section 6.5.3: the system never moves a token without consent). The new token is issued first
+ * (Section 4.1.2: the system never moves a token without consent). The new token is issued first
  * through the normal path (same 409 rules), so a refusal leaves the old token untouched; then the
  * old WAITING token is cancelled. If that cancel fails, the new token is cancelled again.
  */
@@ -987,7 +987,7 @@ async function issueLinkedToken(db, user, visitId, { type, servicePointId = null
   const visitBranch = visitDoc ? await Branch.findById(visitDoc.branch_id, { name: 1 }).session(sess(db)).lean() : null;
   if (!visitDoc || !visitBranch) throw notFound('Visit not found');
   const visit = { ...visitDoc, visit_id: visitDoc._id, branch_name: visitBranch.name };
-  // Roles matrix (Section 3.2): linked LAB/PHARMACY tokens are issued by the consulting doctor.
+  // Roles matrix (Table 2.4): linked LAB/PHARMACY tokens are issued by the consulting doctor.
   const issuingDoctor = user.role === 'STAFF' ? await access.getDoctorForUser(db, user.user_id) : null;
   if (!issuingDoctor) throw forbidden('Only doctors can issue linked tokens');
   // ...and only for their own patient: the visit must hold an OPD token of this doctor.

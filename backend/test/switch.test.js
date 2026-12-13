@@ -1,7 +1,7 @@
 'use strict';
 /**
- * Patient-consented token switch (FR-09, Section 6.5.3), the "Explain AI estimate" breakdown on
- * TokenDetail.estimate.explain, and the cold-start rule (Section 6.4.4).
+ * Patient-consented token switch (FR-09, Section 4.1.2), the "Explain AI estimate" breakdown on
+ * TokenDetail.estimate.explain, and the cold-start rule (Section 4.1.2).
  */
 const { test, before, after } = require('node:test');
 const assert = require('node:assert/strict');
@@ -30,7 +30,7 @@ after(async () => {
   await ctx.close();
 });
 
-test('TokenDetail.estimate.explain shows the Eq. 6.2 inputs and why the baseline was used', async () => {
+test('TokenDetail.estimate.explain shows the Eq. 4.1 inputs and why the baseline was used', async () => {
   const p = await ctx.newPatient();
   const res = await ctx.api.post('/tokens', p.token, { doctorId: roomA.doctorId });
   assert.equal(res.status, 201);

@@ -1,5 +1,5 @@
 """Request/response models (pydantic v2). JSON keys follow docs/API_CONTRACT.md (camelCase),
-except the feature object, whose keys are the snake_case names of Section 6.3."""
+except the feature object, whose keys are the snake_case names of Section 4.1.2."""
 
 from __future__ import annotations
 
@@ -27,7 +27,7 @@ class HealthResponse(CamelModel):
 
 
 class WaitFeatures(BaseModel):
-    """Feature vector of Section 6.3 (snake_case keys, exactly as stored in wait_predictions.features_json).
+    """Feature vector of Section 4.1.2 (snake_case keys, exactly as stored in wait_predictions.features_json).
 
     Unknown keys are ignored. Only ``patients_ahead`` is mandatory; missing/null values are
     filled by ``features.prepare_frame`` with the same rules used at training time, so a
@@ -71,7 +71,7 @@ class PredictResponse(CamelModel):
     predictions: list[Prediction]
 
 
-# --------------------------------------------------------------------------- /ai/rank-branches (FR-08, Eq. 6.3)
+# --------------------------------------------------------------------------- /ai/rank-branches (FR-08, Eq. 4.2)
 
 
 class RankWeights(CamelModel):
@@ -112,7 +112,7 @@ class ModelMetrics(CamelModel):
     r2: Optional[float] = None
     within10: Optional[float] = None
     baseline_mae: Optional[float] = None
-    # The Eq. 6.2 baseline scored on the same test rows (RF vs baseline scorecard).
+    # The Eq. 4.1 baseline scored on the same test rows (RF vs baseline scorecard).
     baseline_rmse: Optional[float] = None
     baseline_r2: Optional[float] = None
     baseline_within10: Optional[float] = None
@@ -139,7 +139,7 @@ class DepartmentCheck(CamelModel):
     baseline_mae: float
     worse_than_baseline: bool
     major: bool = False  # >= AI_DEPARTMENT_MIN_ROWS test rows
-    rejects: bool = False  # major and worse than baseline -> the model is rejected (Section 6.7.3)
+    rejects: bool = False  # major and worse than baseline -> the model is rejected (Section 4.1.2)
 
 
 class RetrainResponse(CamelModel):
@@ -168,7 +168,7 @@ class ForecastRequest(CamelModel):
 
 
 class ForecastEvaluation(CamelModel):
-    """Backtest of hourly arrivals on the last 2 weeks of history (Section 6.7.2, MAE)."""
+    """Backtest of hourly arrivals on the last 2 weeks of history (Section 4.1.2, MAE)."""
 
     rf_mae: Optional[float] = None
     baseline_mae: Optional[float] = None

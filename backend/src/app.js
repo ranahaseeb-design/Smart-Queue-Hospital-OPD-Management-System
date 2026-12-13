@@ -1,6 +1,6 @@
 'use strict';
 /**
- * Express application (Section 4.2.4): REST API under /api.
+ * Express application (Section 4.1): REST API under /api.
  *
  *   /api/health                      public
  *   /api/auth/*                      register + login public, profile authenticated   (FR-01)
@@ -64,7 +64,7 @@ function createApp() {
   app.use(cors({ origin: corsOrigin, credentials: true, exposedHeaders: ['Content-Disposition'] }));
   app.use(express.json({ limit: '100kb' }));
   if (config.logRequests) {
-    // NFR-05: the patient's coordinates (recommendations ?lat=&lng=) never reach the logs.
+    // SR-18: the patient's coordinates (recommendations ?lat=&lng=) never reach the logs.
     morgan.token('safe-url', (req) =>
       (req.originalUrl || req.url).replace(/([?&](?:lat|lng|latitude|longitude)=)[^&]*/gi, '$1redacted')
     );
@@ -104,15 +104,18 @@ function createApp() {
   // Patient AI assistant (public; a patient JWT unlocks token status and booking).
   app.use('/api/ai-assistant', require('./routes/assistant'));
   // Public waiting-room board data (token numbers only): a TV opens /display without signing in.
-  app.use('/api', require('./routes/operations'));
+  app.use('/api', require('./routes/display'));
 
   // Everything below requires a valid JWT.
   app.use('/api', authenticate);
   app.use('/api/admin', requireRole('BRANCH_ADMIN', 'HOSPITAL_ADMIN'), require('./routes/admin'));
   app.use('/api/tokens', require('./routes/tokens'));
   app.use('/api', require('./routes/browse'));
-  app.use('/api', require('./routes/staff'));
-  app.use('/api', require('./routes/patient'));
+  app.use('/api', require('./routes/servicePoints'));
+  app.use('/api', require('./routes/recommendations'));
+  app.use('/api', require('./routes/appointments'));
+  app.use('/api', require('./routes/visits'));
+  app.use('/api', require('./routes/notifications'));
   app.use('/api', require('./routes/demo'));
 
   app.use('/api', notFoundHandler);

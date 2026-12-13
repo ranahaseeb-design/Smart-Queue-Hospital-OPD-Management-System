@@ -84,7 +84,7 @@ const config = {
     serviceToken: (process.env.AI_SERVICE_TOKEN || '').trim(),
   },
   demoAlwaysOpen: bool(process.env.DEMO_ALWAYS_OPEN, false),
-  // Section 6.4.4: a doctor with fewer completed OPD consultations than this gets the Eq. 6.2 baseline
+  // Section 4.1.2: a doctor with fewer completed OPD consultations than this gets the Eq. 4.1 baseline
   // even when a Random Forest is active (too little history for doctor-specific prediction).
   coldStartMinConsults: Math.max(0, int(process.env.COLD_START_MIN_CONSULTS, 30)),
   // FR-11: appointment reminder this many minutes before the slot (0 = off).
@@ -109,7 +109,8 @@ const config = {
   autoSeed: bool(process.env.AUTO_SEED, false),
   seedHistoryDays: Math.max(1, int(process.env.SEED_HISTORY_DAYS, 60)),
   logRequests: bool(process.env.LOG_REQUESTS, nodeEnv !== 'test'),
-  firebaseServiceAccount: process.env.FIREBASE_SERVICE_ACCOUNT || '',
+  // Address of the web app, used in e-mailed links (password reset).
+  webAppUrl: (process.env.WEB_APP_URL || 'http://localhost:5174').replace(/\/+$/, ''),
   smtp: {
     host: process.env.SMTP_HOST || '',
     port: int(process.env.SMTP_PORT, 587),

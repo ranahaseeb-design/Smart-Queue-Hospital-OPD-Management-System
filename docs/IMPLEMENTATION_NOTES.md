@@ -10,22 +10,22 @@ questions. The API details live in [API_CONTRACT.md](API_CONTRACT.md) and the bu
 
 | FYP document | Built system | Why |
 |---|---|---|
-| MySQL database (Section 3.8) | MongoDB (single-node replica set `rs0`), Mongoose models with the same tables / fields | The MERN stack was required; transactions need a replica set. The report's ER diagram still applies table-for-table. |
-| Separate admin and staff web apps | One **Smart OPD Dashboard** (`admin-dashboard/`, port 5174) with one login page and five role cards | Users asked for one dashboard for every login. The doctor / staff screens are shared from `staff-dashboard/src`. |
-| Patients use the Flutter mobile app (NFR-09: Android) | Patients use the **Patient Portal** in the dashboard: sign up, profile, get a token, live pass, appointments, visit history with feedback and notifications. The Flutter app is future work. | The project is delivered as a website; the portal works on any phone, laptop or kiosk browser without installing an app. |
+| MySQL 8.x database (system requirements table) | MongoDB (single-node replica set `rs0`), Mongoose models with the same tables / fields | The MERN stack was required; transactions need a replica set. The report's ER diagram still applies table-for-table. |
+| Separate admin and staff web apps | One web app (`frontend/`, port 5174) with one login page and five role cards; doctor / staff screens in `frontend/src/staff`, patient screens in `frontend/src/patient` | One app for every login is simpler to run, explain and deploy. |
+| Patients use a mobile app | Patients use the responsive **Patient Portal** in the web app on their phone: sign up, profile, get a token, live pass, appointments, visit history with feedback and notifications. There is no separate native app. | The project is delivered as a website; the portal works on any phone, laptop or kiosk browser without installing an app. |
 | Start each service by hand | `npm run dev` (from the project folder or any sub-folder) starts MongoDB, the AI service, the backend and the dashboard | One command for demos. |
 
-## AI and prediction (Chapter 6)
+## AI and prediction (Section 4.1.2)
 
-- **Model:** Random Forest regressor (scikit-learn) on the 14 features of Section 6.3, trained on a
-  chronological 80 / 20 split. A new version is activated only if its MAE beats the Eq. 6.2
+- **Model:** Random Forest regressor (scikit-learn) on the 14 features of Section 4.1.2, trained on a
+  chronological 80 / 20 split. A new version is activated only if its MAE beats the Eq. 4.1
   baseline and the active model, and it is not worse than the baseline for any major department
-  (Section 6.7.3). An exact tie with the active model counts as "not better", so the active model stays.
+  (Section 4.1.2). An exact tie with the active model counts as "not better", so the active model stays.
 - **Scorecard (Model Management):** each version stores MAE, RMSE, R² and % within ±10 min for both
-  the model and the Eq. 6.2 baseline on the same test rows, plus the feature importances and the
+  the model and the Eq. 4.1 baseline on the same test rows, plus the feature importances and the
   accept / reject reason.
-- **Cold start (Section 6.4.4):** a doctor with fewer than `COLD_START_MIN_CONSULTS` (default 30)
-  completed consultations gets the Eq. 6.2 estimate even when a model is active.
+- **Cold start (Section 4.1.2):** a doctor with fewer than `COLD_START_MIN_CONSULTS` (default 30)
+  completed consultations gets the Eq. 4.1 estimate even when a model is active.
 - **Explain AI estimate (FR-06):** every token estimate carries its inputs (patients ahead, priority
   ahead, doctor's average consult time, start delay, baseline minutes, model adjustment) and why the
   baseline was used (`AI_UNAVAILABLE` or `COLD_START`). The patient pass shows this as "How was this
@@ -35,10 +35,19 @@ questions. The API details live in [API_CONTRACT.md](API_CONTRACT.md) and the bu
 - **Forecasts (FR-17):** the hourly forecast keeps the Random Forest unless the seasonal baseline's
   MAE is more than 2 % better in the back-test; every forecast row says which engine produced it.
 - **Data:** the seeded history (about 60 days) is synthetic and flagged `is_synthetic`. Model metrics
-  on it show that the pipeline works, not real-world accuracy (Section 6.11).
+  on it show that the pipeline works, not real-world accuracy (Section 4.1.2).
 
 ## Notifications and scheduled jobs
 
+- **Wait shown as a range (FR-06):** every estimate is shown as a range (±20 %, at least ±5 min,
+  e.g. "8–18 min"; "Under 5 min" for short waits) on the token pass, Get token, lobby board and in
+  notification texts.
+- **Forgot password (UC-01, alternative flow A2):** "Forgot password?" on the sign-in page e-mails a
+  one-time link (`/reset-password?code=…`, valid 30 minutes; only a hash of the code is stored).
+  Without an SMTP server (development) the link is shown on screen so the flow can be demonstrated.
+- **Browser notifications (FR-11):** a patient can press "Turn on alerts" on the token pass; queue
+  notifications then also appear as system notifications (browser Notification API), so "It's your
+  turn" is seen when the tab is in the background.
 - **In-app notifications (FR-11)** for token issue, turn approaching, called / skipped / recalled,
   big estimate changes, appointment confirmation, cancellation and **reminders** (one reminder
   `APPOINTMENT_REMINDER_MINUTES`, default 60, before a booked slot). Patients see them under
@@ -51,7 +60,7 @@ questions. The API details live in [API_CONTRACT.md](API_CONTRACT.md) and the bu
 - **Queue order (FR-13):** priority level (emergency > elderly / differently-abled > normal), then
   issue time. A checked-in appointment joins at its check-in time like a walk-in; it is not placed
   ahead of walk-ins. (An earlier contract draft said appointments go first; that was not built.)
-- **Token switch (FR-09, Section 6.5.3):** the system never moves a token on its own. The patient
+- **Token switch (FR-09, Section 4.1.2):** the system never moves a token on its own. The patient
   presses "Switch my token here" on the pass; the new token is issued first and the old one is then
   cancelled, so a refused switch leaves the original token untouched.
 - **Doctor availability:** the doctor list says *why* a doctor cannot take a token now: session
@@ -67,12 +76,11 @@ These exist only for presentations and are off in production (`DEMO_TOOLS=false`
 - `DEMO_ALWAYS_OPEN=true` treats every doctor's session as open at any hour, so the system can be
   shown in the evening. In this mode the estimate adds no "wait until the session starts" delay,
   and a session that has ended counts 60 minutes of remaining capacity in the congestion ratio.
-- Walk-in kiosk check-in without an account (`POST /auth/guest`), the queue load simulator, one-click
-  committee demo data, the peak-congestion switch, **Reset demo data**, the doctor / room switcher
-  and the admin "Live queue" button.
-- **Demo tools switch:** these controls are hidden unless "Demo tools for presentations" is turned
-  on, either under the role cards on the login page or in the admin user menu. The setting is saved
-  per browser, so a normal user's screens stay clean.
+- Walk-in kiosk check-in without an account (`POST /auth/guest`).
+- **Demo load simulator** (`POST /demo/load-queue`): adds up to 10 demo patients to a doctor's queue
+  through the normal token path, so a busy queue and the branch recommendation can be shown. It is
+  hidden unless "Demo tools for presentations" is turned on under the role cards on the login page
+  (saved per browser).
 
 ## Additions beyond the FYP document (presentation)
 
@@ -82,15 +90,13 @@ These change how the system is presented, not what it does; each shows real data
   a role switcher, and a demo of one doctor call (marked "Demo"; nothing is sent).
 - **Sign-in status panel:** server uptime (`GET /api/health` `uptimeSeconds`), waiting patients,
   rooms and the active model; an offline server is shown as offline, never with sample data.
-- **QR code on the token pass** (opens the live pass on another phone), **lobby TV ticker**
-  (live department waits plus standing notices), and admin KPIs **AI prediction accuracy**
-  (share of held-out patients predicted within ±10 min), **peak hour today** (from the forecast)
-  and **doctor utilization** (on-duty doctors with a patient now).
+- **QR code on the token pass** (opens the live pass on another phone) and the **lobby TV ticker**
+  (live department waits plus standing notices).
 - **Space** calls the next patient on the doctor console (as well as N).
 - **Smart OPD Care Navigator** (AI patient assistant; this one adds behaviour): a chat drawer
   ("Ask Smart OPD AI") on the product page, sign-in page and Patient Portal. Claude
   (`claude-opus-5-5`, Anthropic Messages API) answers with live tools: the patient's tokens, the
-  Eq. 6.3 branch ranking (Random Forest wait + haversine + congestion), symptom → department routing
+  Eq. 4.2 branch ranking (Random Forest wait + haversine + congestion), symptom → department routing
   (Cardiology, Dermatology, Pediatrics, ENT, Orthopedics, General Medicine), a booking proposal the
   patient confirms (normal `POST /tokens`) and OPD timings from the doctor schedules plus the
   documents to bring. English and Roman Urdu. Emergency red flags are fixed rules (Emergency Alert
@@ -106,7 +112,7 @@ These change how the system is presented, not what it does; each shows real data
 
 ## Not implemented
 
-- Phone push notifications (Firebase) and SMS: the website uses in-app notifications (and e-mail
-  when configured) instead.
-- The Flutter app (future work; not part of the website delivery).
-- Production hardening (HTTPS, secure token storage) is described in each client README but not set up.
+- SMS (optional in the proposal) and phone push through Firebase: the web app uses in-app,
+  browser and e-mail notifications instead.
+- A separate native mobile app (patients use the responsive Patient Portal).
+- Production hardening (HTTPS, secure token storage) is described in the backend README but not set up.

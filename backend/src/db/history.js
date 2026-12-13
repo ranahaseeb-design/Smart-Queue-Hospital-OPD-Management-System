@@ -2,7 +2,7 @@
 /**
  * Point-in-time ("as-of") replay of queue history, used by the seed to store, for every
  * synthetic token, the wait_predictions row that the live Prediction Service would have written
- * when the token was issued (Section 6.3, FR-06).
+ * when the token was issued (Section 4.1.2, FR-06).
  *
  * The live service builds the feature vector from the database state at issue time; the seed
  * generates a whole day at once, so it reconstructs that state from token timelines:

@@ -1,7 +1,7 @@
 'use strict';
 /**
  * Authorisation helpers shared by REST routes and the Socket.IO channel
- * (Section 3.2 roles matrix, NFR-04).
+ * (Table 2.4 roles matrix, SR-17).
  */
 const { forbidden, notFound } = require('../utils/errors');
 const time = require('../utils/time');

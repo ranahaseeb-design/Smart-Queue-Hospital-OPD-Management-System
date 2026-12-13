@@ -1,9 +1,9 @@
 'use strict';
 /**
  * Prediction Service (FR-06, FR-07).
- *  - loads the live state of a queue and builds the Section 6.3 feature vector per token,
+ *  - loads the live state of a queue and builds the Section 4.1.2 feature vector per token,
  *  - asks the AI service (/ai/predict-wait, 1.5 s timeout) and falls back to the
- *    Eq. 6.2 baseline when it is unavailable or has no active model. LAB/PHARMACY counters use the
+ *    Eq. 4.1 baseline when it is unavailable or has no active model. LAB/PHARMACY counters use the
  *    same feature vector (doctor_id = department_id = 0, counter-level averages), exactly like the
  *    rows the model is trained on,
  *  - bounds and stores every prediction in wait_predictions with its `features` object.
@@ -181,7 +181,7 @@ async function latestPredictions(db, tokenIds) {
   return map;
 }
 
-// ---- Cold start (Section 6.4.4): doctors with too little history get the baseline ----
+// ---- Cold start (Section 4.1.2): doctors with too little history get the baseline ----
 const COLD_START_CACHE_MS = 60 * 1000;
 let coldStartCache = { at: 0, counts: new Map() };
 
@@ -214,7 +214,7 @@ function pickPredictor(aiResult, key, doctorId, cold) {
 
 /**
  * FR-06 transparency: the inputs behind an estimate in plain numbers (aggregate counts only).
- * Eq. 6.2 notation: baseline = (n_ahead + n_priority) * c_doctor + d_start, where patients_ahead
+ * Eq. 4.1 notation: baseline = (n_ahead + n_priority) * c_doctor + d_start, where patients_ahead
  * already includes the priority tokens, so n_ahead = normal tokens ahead.
  */
 function explainPrediction(predRow) {

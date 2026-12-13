@@ -1,4 +1,4 @@
-"""Integration tests for the forecasting job (FR-17, Section 6.6, Eq. 6.5)."""
+"""Integration tests for the forecasting job (FR-17, Section 4.1.2, Eq. 4.3)."""
 
 from __future__ import annotations
 
@@ -60,7 +60,7 @@ def test_forecast_job_writes_scheduled_hours(mongo, seed_forecast_history, forec
     assert set(cardiology["forecast_hour"].dt.hour) == {9, 10, 11, 12}
     assert set(ent["forecast_hour"].dt.hour) == {14, 15, 16}
 
-    # Eq. 6.5 capacity: sum of 60 / c_j, pro-rated for the half hour 16:00-16:30. Doctors whose user
+    # Eq. 4.3 capacity: sum of 60 / c_j, pro-rated for the half hour 16:00-16:30. Doctors whose user
     # account or room is deactivated (doctors 5 and 6 in the fixture) add nothing.
     assert cardiology["capacity"].astype(float).to_numpy() == pytest.approx(forecast_expectations.dept1_capacity, abs=0.05)
     ent_16 = ent[ent["forecast_hour"].dt.hour == 16]["capacity"].astype(float)

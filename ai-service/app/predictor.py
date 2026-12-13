@@ -1,4 +1,4 @@
-"""Online waiting-time prediction with the ACTIVE model (Section 6.4.3) — FR-06, FR-07.
+"""Online waiting-time prediction with the ACTIVE model (Section 4.1.2) — FR-06, FR-07.
 
 The active version is the ``model_versions`` document with ``is_active: true`` (its ``_id`` is the
 version string); its file is
@@ -113,11 +113,11 @@ def start_delay_cap(bundle: Mapping[str, Any]) -> float | None:
 
 
 def predict_with_bundle(bundle: Mapping[str, Any], feature_rows: Sequence[Mapping[str, Any]]) -> np.ndarray:
-    """Predict minutes for feature dicts; bounded to be non-negative and rounded to 0.1 (Section 6.4.3 step 4).
+    """Predict minutes for feature dicts; bounded to be non-negative and rounded to 0.1 (Section 4.1.2 step 4).
 
     A start delay beyond the training range (``minutes_to_start`` above :func:`start_delay_cap`,
     session not started) is fed to the forest at the edge of that range and the excess minutes
-    are added, as in Eq. 6.2 where the start delay is additive. Inside the range the forest
+    are added, as in Eq. 4.1 where the start delay is additive. Inside the range the forest
     alone decides.
     """
     if not feature_rows:

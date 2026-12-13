@@ -1,10 +1,10 @@
-"""FastAPI entry point of the internal AI service (Chapter 6). Only the backend calls it.
+"""FastAPI entry point of the internal AI service (Section 4.1.2). Only the backend calls it.
 
 Endpoints follow docs/API_CONTRACT.md ("Internal AI service"):
 
 GET  /health                         service status and active model version
 POST /ai/predict-wait                FR-06, FR-07: Random Forest waiting-time prediction (503 without an active model)
-POST /ai/rank-branches               FR-08, FR-09: Eq. 6.3 branch scoring
+POST /ai/rank-branches               FR-08, FR-09: Eq. 4.2 branch scoring
 POST /ai/jobs/forecast               FR-17: hourly arrival / congestion forecasts written to `forecasts`
 POST /ai/models/retrain              FR-22: train, evaluate against the baseline and the active model, register
 GET  /ai/models                      FR-22: model registry
@@ -55,7 +55,7 @@ log = logging.getLogger("ai-service")
 
 @asynccontextmanager
 async def lifespan(_app: FastAPI):
-    # Warm the model cache so the first prediction stays within the backend's 1.5 s timeout (NFR-01).
+    # Warm the model cache so the first prediction stays within the backend's 1.5 s timeout (SR-14).
     try:
         version, _ = registry.get_active()
         log.info("Active waiting-time model: %s", version)
@@ -135,7 +135,7 @@ def predict_wait(body: PredictRequest) -> PredictResponse:
 
 @ai.post("/rank-branches", response_model=RankResponse)
 def rank_branches(body: RankRequest) -> RankResponse:
-    """FR-08/FR-09: Eq. 6.3 score per candidate, sorted ascending (lower = better)."""
+    """FR-08/FR-09: Eq. 4.2 score per candidate, sorted ascending (lower = better)."""
     candidates = [
         Candidate(
             branch_id=c.branch_id,

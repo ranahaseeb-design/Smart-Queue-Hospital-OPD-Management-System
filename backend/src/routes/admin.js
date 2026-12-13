@@ -8,13 +8,12 @@ const { createRouter, badRequest, forbidden } = require('../utils/errors');
 const { getDb, models, sess } = require('../db');
 const v = require('../utils/validate');
 const { toCsv } = require('../utils/csv');
-const admin = require('../services/adminService');
+const masterData = require('../services/masterDataService');
 const analyticsService = require('../services/analyticsService');
 const forecastService = require('../services/forecastService');
 const settingsService = require('../services/settingsService');
 const ai = require('../services/aiClient');
 const retrainScheduleService = require('../services/retrainScheduleService');
-const operationsService = require('../services/operationsService');
 const time = require('../utils/time');
 
 const router = createRouter();
@@ -40,21 +39,21 @@ function crud(path, resource, { update = true } = {}) {
   });
 }
 
-crud('branches', admin.branches);
-crud('departments', admin.departments);
-crud('doctors', admin.doctors);
-crud('schedules', admin.schedules);
-crud('service-points', admin.servicePoints);
-crud('users', admin.users);
-crud('assignments', admin.assignments, { update: false });
+crud('branches', masterData.branches);
+crud('departments', masterData.departments);
+crud('doctors', masterData.doctors);
+crud('schedules', masterData.schedules);
+crud('service-points', masterData.servicePoints);
+crud('users', masterData.users);
+crud('assignments', masterData.assignments, { update: false });
 
 // ---- Live monitoring (FR-15) and alerts (FR-17) ----
 router.get('/dashboard', async (req, res) => {
-  res.json(await analyticsService.dashboard(getDb(), admin.listScope(req.user, req.query)));
+  res.json(await analyticsService.dashboard(getDb(), masterData.listScope(req.user, req.query)));
 });
 
 router.get('/alerts', async (req, res) => {
-  res.json(await analyticsService.alerts(getDb(), admin.listScope(req.user, req.query)));
+  res.json(await analyticsService.alerts(getDb(), masterData.listScope(req.user, req.query)));
 });
 
 // ---- Reports with CSV export (FR-16) ----
@@ -66,7 +65,7 @@ router.get('/reports', async (req, res) => {
   const from = v.date(req.query.from, 'from');
   const to = v.date(req.query.to, 'to');
   const format = (v.oneOf(req.query.format, 'format', ['JSON', 'CSV']) || 'JSON').toLowerCase();
-  const branchId = admin.listScope(req.user, req.query);
+  const branchId = masterData.listScope(req.user, req.query);
   const report = await analyticsService.report(getDb(), { type, from, to, branchId });
   if (format === 'csv') {
     const period = report.title.match(/\((\d{4}-\d{2}-\d{2}) to (\d{4}-\d{2}-\d{2})\)/);
@@ -79,67 +78,15 @@ router.get('/reports', async (req, res) => {
   res.json(report);
 });
 
-// ---- Haversine cross-branch load balancer (FR-08/09, FR-15, FR-18) ----
-router.get('/load-balancer', async (req, res) => {
-  res.json(await operationsService.loadBalancer(getDb(), req.user));
-});
-
-// ---- Forecast / model status banner (FR-17, FR-22) ----
-// Which engine produced the current forecasts (ai = Random Forest in the AI service, baseline =
-// seasonal average) and the active waiting-time model's training size and validation MAE.
+// ---- Forecast and model status banner (FR-17, FR-22) ----
 router.get('/forecast-status', async (req, res) => {
-  const db = getDb();
-  const since = time.startOfDay(time.clock.now());
-  const rows = await models.Forecast.aggregate([
-    { $match: { forecast_hour: { $gte: since } } },
-    { $group: { _id: '$source', rows: { $sum: 1 }, generatedAt: { $max: '$generated_at' } } },
-  ]);
-  const latest = rows.sort((a, b) => new Date(b.generatedAt) - new Date(a.generatedAt))[0] || null;
-  const lastRunDoc = await models.Setting.findById('lastForecastRun').lean();
-  const lastRun = lastRunDoc ? lastRunDoc.value : null;
-  let waitModel = null;
-  let aiAvailable = true;
-  try {
-    const versions = await ai.listModels();
-    const active = (versions || []).find((m) => m.isActive);
-    if (active) {
-      waitModel = {
-        version: active.version,
-        trainedAt: active.trainedAt,
-        trainingRows: active.trainingRows,
-        testRows: active.metrics ? active.metrics.testRows : null,
-        maeMinutes: active.metrics ? active.metrics.mae : null,
-        baselineMaeMinutes: active.metrics ? active.metrics.baselineMae : null,
-        r2: active.metrics ? active.metrics.r2 : null,
-        within10: active.metrics ? active.metrics.within10 : null,
-      };
-    }
-  } catch {
-    aiAvailable = false;
-  }
-  res.json({
-    aiAvailable,
-    forecast: latest
-      ? {
-        source: latest._id,
-        engine: forecastService.ENGINE_LABELS[latest._id] || latest._id,
-        isRandomForest: latest._id === 'rf-forecast',
-        rows: latest.rows,
-        generatedAt: time.toApi(latest.generatedAt),
-        // Backtest of the run that wrote these rows (Section 6.7.2): RF vs seasonal baseline MAE.
-        evaluation: lastRun && lastRun.engine === latest._id ? lastRun.evaluation : null,
-        // Why the last run fell back to the seasonal baseline (null when it did not).
-        fallbackReason: latest._id === 'baseline' && lastRun && lastRun.engine === 'baseline' ? lastRun.fallbackReason || null : null,
-      }
-      : null,
-    waitModel,
-  });
+  res.json(await forecastService.status(getDb()));
 });
 
 // ---- Congestion / peak-hour forecasts (FR-17) ----
 router.get('/forecasts', async (req, res) => {
   const db = getDb();
-  const branchId = admin.listScope(req.user, req.query);
+  const branchId = masterData.listScope(req.user, req.query);
   const departmentId = v.int(req.query.departmentId, 'departmentId', { min: 1 });
   const date = v.date(req.query.date, 'date');
   if (departmentId && req.user.role === 'BRANCH_ADMIN') {
@@ -153,20 +100,20 @@ router.get('/forecasts', async (req, res) => {
 
 router.post('/forecasts/run', async (req, res) => {
   // Regenerates forecasts for every branch, so it is a hospital-wide action.
-  admin.requireHospitalAdmin(req.user, 'forecast runs');
+  masterData.requireHospitalAdmin(req.user, 'forecast runs');
   const engine = v.oneOf((req.body || {}).engine, 'engine', ['AUTO', 'RF', 'BASELINE']) || 'AUTO';
   res.json(await forecastService.runForecasts(getDb(), { engine: engine.toLowerCase() }));
 });
 
 // ---- Workload analysis and resource-allocation recommendations (FR-18) ----
 router.get('/recommendations', async (req, res) => {
-  res.json(await analyticsService.workloadAndRecommendations(getDb(), admin.listScope(req.user, req.query)));
+  res.json(await analyticsService.workloadAndRecommendations(getDb(), masterData.listScope(req.user, req.query)));
 });
 
 // ---- Feedback summary (FR-20) ----
 router.get('/feedback', async (req, res) => {
   const limit = v.int(req.query.limit, 'limit', { min: 1, max: 1000 }) || 200;
-  res.json(await analyticsService.feedbackSummary(getDb(), admin.listScope(req.user, req.query), { limit }));
+  res.json(await analyticsService.feedbackSummary(getDb(), masterData.listScope(req.user, req.query), { limit }));
 });
 
 // ---- System settings: read by both admin roles, changed by the hospital admin only ----
@@ -175,7 +122,7 @@ router.get('/settings', async (req, res) => {
 });
 
 router.put('/settings', async (req, res) => {
-  admin.requireHospitalAdmin(req.user, 'settings changes');
+  masterData.requireHospitalAdmin(req.user, 'settings changes');
   res.json(await settingsService.updateSettings(getDb(), req.body));
 });
 
@@ -186,24 +133,24 @@ router.get('/models', async (req, res) => {
 
 // FR-22 scheduled retraining: GET the schedule with the next and last run; PUT { frequency, hour, dayOfWeek }.
 router.get('/models/schedule', async (req, res) => {
-  admin.requireHospitalAdmin(req.user, 'model retraining');
+  masterData.requireHospitalAdmin(req.user, 'model retraining');
   res.json(await retrainScheduleService.status(getDb()));
 });
 
 router.put('/models/schedule', async (req, res) => {
-  admin.requireHospitalAdmin(req.user, 'model retraining');
+  masterData.requireHospitalAdmin(req.user, 'model retraining');
   const db = getDb();
   await settingsService.updateSettings(db, { retrainSchedule: req.body || {} });
   res.json(await retrainScheduleService.status(db));
 });
 
 router.post('/models/retrain', async (req, res) => {
-  admin.requireHospitalAdmin(req.user, 'model retraining');
+  masterData.requireHospitalAdmin(req.user, 'model retraining');
   res.json(await ai.retrain());
 });
 
 router.post('/models/:version/activate', async (req, res) => {
-  admin.requireHospitalAdmin(req.user, 'model activation');
+  masterData.requireHospitalAdmin(req.user, 'model activation');
   const version = v.str(req.params.version, 'version', { required: true, max: 40 });
   if (!/^[A-Za-z0-9._-]+$/.test(version)) throw badRequest('version contains invalid characters');
   res.json(await ai.activate(version));

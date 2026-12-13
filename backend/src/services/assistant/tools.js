@@ -86,7 +86,7 @@ async function getMyTokens(db, ctx) {
   };
 }
 
-// ---- 2. Shortest wait (Random Forest prediction + haversine + live congestion, Eq. 6.3) -------
+// ---- 2. Shortest wait (Random Forest prediction + haversine + live congestion, Eq. 4.2) -------
 async function findShortestWait(db, ctx, input = {}) {
   const specialties = await availableSpecialties(db);
   const specialty = specialtyName(specialties, input.specialty) || DEFAULT_SPECIALTY;
@@ -125,7 +125,7 @@ async function findShortestWait(db, ctx, input = {}) {
   };
 }
 
-/** Which wait-time engine is live (Random Forest version or the Eq. 6.2 baseline). */
+/** Which wait-time engine is live (Random Forest version or the Eq. 4.1 baseline). */
 async function predictionEngine(db, ctx) {
   if (ctx.engineCache) return ctx.engineCache;
   let version = null;
@@ -481,7 +481,7 @@ const TOOL_DEFS = [
   {
     name: 'find_shortest_wait',
     description:
-      'Ranks the hospital branches (Model Town, Gulberg, Johar Town) for one specialty using the live queue, the Random Forest wait-time prediction for a patient joining now, live congestion and, when the patient shared location, haversine distance (Eq. 6.3, lower score = better). Use when the patient asks which branch is fastest/closest/least crowded. If no specialty is given it uses General Medicine; say so and offer another specialty.',
+      'Ranks the hospital branches (Model Town, Gulberg, Johar Town) for one specialty using the live queue, the Random Forest wait-time prediction for a patient joining now, live congestion and, when the patient shared location, haversine distance (Eq. 4.2, lower score = better). Use when the patient asks which branch is fastest/closest/least crowded. If no specialty is given it uses General Medicine; say so and offer another specialty.',
     input_schema: {
       type: 'object',
       properties: {

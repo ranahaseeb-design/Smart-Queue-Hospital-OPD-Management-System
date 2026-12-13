@@ -1,18 +1,18 @@
-"""Peak-hour / arrival forecasting and congestion levels (Section 6.6) — FR-17 (inputs for FR-18).
+"""Peak-hour / arrival forecasting and congestion levels (Section 4.1.2) — FR-17 (inputs for FR-18).
 
 Steps of the ``/ai/jobs/forecast`` job:
 
 1. Hourly OPD token arrivals (``tokens.issued_at``, ``queue_type = 'OPD'``) are counted per
    branch and department over the history window (complete days before today), zero-filled
    on a regular hourly grid.
-2. Two forecasters are back-tested on the last 2 weeks of history (Section 6.7.2, MAE on
+2. Two forecasters are back-tested on the last 2 weeks of history (Section 4.1.2, MAE on
    hourly arrivals):
      * seasonal baseline — the mean of the same weekday and hour over the previous 4 weeks;
      * a RandomForestRegressor on calendar features (day of week, hour) and the arrivals in
        the same hour 1..4 weeks earlier (plus their mean).
    The one with the lower MAE is used (``source`` = ``rf-forecast`` or ``seasonal-baseline``).
 3. Hourly capacity per department comes from the current ``doctor_schedules`` and each
-   doctor's ``avg_consult_minutes`` (Eq. 6.5: C_h = sum over doctors on duty of 60 / c_j,
+   doctor's ``avg_consult_minutes`` (Eq. 4.3: C_h = sum over doctors on duty of 60 / c_j,
    pro-rated when a doctor is on duty for only part of the hour).
 4. Congestion ratio rho = expected / capacity; level NORMAL < high <= HIGH < critical <=
    CRITICAL with the thresholds from the ``settings`` document ``congestionThresholds``
@@ -25,7 +25,7 @@ Steps of the ``/ai/jobs/forecast`` job:
    written by the backend's JS fallback (now .. now + 7 days) or by an earlier, longer run; sources
    never mix. Only hours in which at least one doctor of the department is scheduled are written.
    Capacity counts only doctors who can take patients (active doctor, user account and room), like
-   the backend's live Eq. 6.5 congestion ratio.
+   the backend's live Eq. 4.3 congestion ratio.
 
 The horizon covers whole days starting today 00:00 (hospital local time), so the admin
 dashboard can show a complete day; it uses no data from today itself. MongoDB stores UTC: token
@@ -112,7 +112,7 @@ class ForecastGrid:
 
 
 def load_congestion_thresholds() -> dict[str, float]:
-    """``settings`` ``{_id: 'congestionThresholds', value: {high, critical}}``; defaults 0.85 / 1.0 (Section 6.6.2)."""
+    """``settings`` ``{_id: 'congestionThresholds', value: {high, critical}}``; defaults 0.85 / 1.0 (Section 4.1.2)."""
     try:
         doc = db.get_db()["settings"].find_one({"_id": "congestionThresholds"})
         raw = doc.get("value") if doc else None
@@ -141,7 +141,7 @@ def congestion_level(ratio: float, thresholds: dict[str, float]) -> str:
 
 
 def build_capacity(schedules: pd.DataFrame) -> dict[Key, np.ndarray]:
-    """Eq. 6.5 per department: array [day_of_week 1..7, hour 0..23] of patients/hour.
+    """Eq. 4.3 per department: array [day_of_week 1..7, hour 0..23] of patients/hour.
 
     A doctor on duty for m minutes of an hour contributes m / c_j (= 60 / c_j for a full hour).
     """
@@ -351,7 +351,7 @@ def _new_forest() -> RandomForestRegressor:
     )
 
 
-# The Random Forest is the documented forecaster (Section 6.6.1); the seasonal baseline replaces it
+# The Random Forest is the documented forecaster (Section 4.1.2); the seasonal baseline replaces it
 # only when it is clearly better: its backtest MAE must be more than RF_TOLERANCE lower.
 RF_TOLERANCE = 0.02
 ENGINES = ("auto", "rf", "baseline")

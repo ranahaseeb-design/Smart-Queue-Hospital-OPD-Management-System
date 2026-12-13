@@ -1,13 +1,20 @@
 # Upgrade 2026 — build plan (Phases 1–3)
 
+> **History.** This is the build log of an earlier phase. Since then the project was simplified:
+> the two dashboards became one app in `frontend/` (staff screens in `frontend/src/staff`), the
+> Flutter app and Firebase push were removed, and the demo tools were reduced to the load
+> simulator (`POST /demo/load-queue`). The admin load balancer, peak switch, committee demo data,
+> reset and doctor switcher described below no longer exist. The current layout is in the main
+> [README](../README.md) and differences from the proposal in [IMPLEMENTATION_NOTES.md](IMPLEMENTATION_NOTES.md).
+
 Scope stays the documented FYP domain: OPD queues across a multi-branch hospital network with
 linked `LAB` / `PHARMACY` tokens, roles `PATIENT`, `STAFF`, `BRANCH_ADMIN`, `HOSPITAL_ADMIN`, and
-non-clinical queue data only (FR-01…FR-22, UC-01…UC-19, Data Dictionary 4.9, Chapter 6).
+non-clinical queue data only (FR-01…FR-22, UC-01…UC-19, Data Dictionary 4.9, Section 4.1.2).
 **`docs/API_CONTRACT.md` is binding**; every new endpoint/field used below is defined there.
 
 ## Decisions (read first)
 
-1. **Eq. 6.2 notation.** Document: `W = (n_ahead + n_priority) · c̄_doctor + d_start`. In code
+1. **Eq. 4.1 notation.** Document: `W = (n_ahead + n_priority) · c̄_doctor + d_start`. In code
    `patients_ahead` already includes priority tokens, so `n_ahead` = **normal** (non-priority)
    tokens ahead and `n_priority` = priority tokens ahead. Numbers do not change; comments, docs
    and `estimate.explain` use this mapping.
@@ -26,7 +33,7 @@ non-clinical queue data only (FR-01…FR-22, UC-01…UC-19, Data Dictionary 4.9,
    API the Flutter app uses. The Flutter app stays the documented patient deliverable; the portal
    adds a web channel. No new patient capabilities except FR-09 "switch my token" (contract:
    `POST /tokens/:id/switch`, only on the patient's own click — the system never moves a token
-   without consent, Section 6.5.3).
+   without consent, Section 4.1.2).
 5. **Theme** — "Clinical Night": dark slate is the default (`#0F172A` page, `#1E293B` cards,
    emerald `#10B981` / teal `#14B8A6` accents); light is opt-in. Canonical tokens:
    `docs/design-system/tokens.css`, copied **verbatim** to each app's `src/styles/tokens.css`.
@@ -41,12 +48,12 @@ non-clinical queue data only (FR-01…FR-22, UC-01…UC-19, Data Dictionary 4.9,
    (accepted / activated / rejected, metrics) is the real response; stage timing is approximate
    and labelled so. The "+1 doctor session" simulator is a client-side what-if, labelled
    "estimate", never written anywhere.
-7. **Accessibility (NFR-03, elderly users)** — body text ≥ 7:1, muted ≥ 4.5:1 (the tokens are
+7. **Accessibility (SR-16, elderly users)** — body text ≥ 7:1, muted ≥ 4.5:1 (the tokens are
    tuned for this), touch targets ≥ 44 px (≥ 56 px for the staff action bar), visible focus
    rings, every icon-only button has an `aria-label`, status is never colour-only (badge text +
    colour), live regions (`aria-live="polite"`) for queue changes, and all animation respects
    `prefers-reduced-motion` (the tokens zero the durations; JS count-ups must check it too).
-8. **Real time (NFR-01, ≤ 3 s)** — Socket.IO events trigger a re-fetch; keep a polling fallback
+8. **Real time (SR-14, ≤ 3 s)** — Socket.IO events trigger a re-fetch; keep a polling fallback
    (≤ 3 s on `/display`, ≤ 15 s elsewhere) while the socket is disconnected.
 9. **Dependencies** — prefer what each app already has (React, react-router, Recharts in the
    admin app, socket.io-client, Vitest). No new UI kits. Animations in CSS (keyframes,
@@ -86,7 +93,7 @@ non-clinical queue data only (FR-01…FR-22, UC-01…UC-19, Data Dictionary 4.9,
 14. **Smart OPD Care Navigator (December 2026)** — an AI patient assistant beyond the FYP document's
     scope, added on request: a chat drawer on the product page, sign-in page and Patient Portal
     (`POST /api/ai-assistant/chat`). Claude (Anthropic Messages API, `@anthropic-ai/sdk`) runs a
-    tool-use loop over five live tools (token status, Eq. 6.3 branch ranking, symptom routing,
+    tool-use loop over five live tools (token status, Eq. 4.2 branch ranking, symptom routing,
     booking proposal, schedules); the patient confirms bookings with the normal `POST /tokens`.
     Emergency red flags use fixed rules, not the model. Without an `ANTHROPIC_API_KEY` the quick
     actions run the same tools directly ("offline" mode) — live data, never canned answers.
@@ -104,7 +111,7 @@ non-clinical queue data only (FR-01…FR-22, UC-01…UC-19, Data Dictionary 4.9,
   builder, seed simulation — the seed-replay test must still match).
 - Prediction: `estimate.explain`; cold-start baseline (`COLD_START_MIN_CONSULTS`, default 30);
   baseline tagging `model_version: "baseline"` in `wait_predictions`.
-- Recommendations (FR-08/09, Eq. 6.3–6.4) — already implemented; verify candidate selection
+- Recommendations (FR-08/09, Eq. 4.2–6.4) — already implemented; verify candidate selection
   (active branch, same standardised specialty, doctor scheduled + accepting today), haversine,
   congestion ratio, ascending score, reasons like `"About 34 min shorter wait, 3.2 km away"`.
 - New/extended endpoints: `GET /branches` load, departments load fields, `POST /tokens/:id/switch`,

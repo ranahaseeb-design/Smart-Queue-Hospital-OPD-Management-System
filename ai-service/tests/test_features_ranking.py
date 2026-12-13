@@ -1,4 +1,4 @@
-"""Unit tests: Section 6.3 feature handling, Eq. 6.2 baseline and Eq. 6.3 ranking (FR-08)."""
+"""Unit tests: Section 4.1.2 feature handling, Eq. 4.1 baseline and Eq. 4.2 ranking (FR-08)."""
 
 from __future__ import annotations
 
@@ -33,7 +33,7 @@ def test_prepare_frame_fills_missing_values_consistently():
 
 
 def test_baseline_before_session_start_adds_delay():
-    # Eq. 6.2: n_ahead * c_doctor + d_start; the priority token ahead is already in patients_ahead
+    # Eq. 4.1: n_ahead * c_doctor + d_start; the priority token ahead is already in patients_ahead
     features = {"patients_ahead": 4, "priority_ahead": 1, "doctor_avg_consult": 8, "session_started": 0, "minutes_to_start": 15}
     assert baseline_minutes(features) == pytest.approx(4 * 8 + 15)
 
@@ -53,7 +53,7 @@ def test_baseline_is_never_negative():
     assert baseline_minutes({"patients_ahead": 0, "doctor_avg_consult": 9, "minutes_to_start": -5}) == 0
 
 
-# --------------------------------------------------------------------------- ranking (Eq. 6.3)
+# --------------------------------------------------------------------------- ranking (Eq. 4.2)
 
 
 def test_min_max_normalisation():

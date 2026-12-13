@@ -145,7 +145,6 @@ async function register(db, body) {
     date_of_birth: dateOfBirth,
     priority_category: priorityCategory,
     admin_branch_id: null,
-    fcm_token: null,
     is_active: true,
     created_at: time.nowDb(),
   });
@@ -195,11 +194,55 @@ async function login(db, body) {
       throw forbidden(
         actual
           ? `This account can't sign in with ${PORTAL_LABELS[portal]}. Go back and choose “${PORTAL_LABELS[actual]}”.`
-          : `Patient accounts cannot sign in here. Please use the Smart OPD patient app.`
+          : `Patient accounts sign in with the “Patient Portal” card.`
       );
     }
   }
   return row;
+}
+
+// ---- Forgot password (UC-01, alternative flow A2) ----
+const RESET_MINUTES = 30;
+const sha256 = (text) => crypto.createHash('sha256').update(text).digest('hex');
+
+/**
+ * POST /auth/forgot-password { email }. Creates a one-time reset code valid for 30 minutes and
+ * e-mails the reset link. The answer is the same whether or not the address exists, so the form
+ * cannot be used to discover accounts. Without SMTP (development) the link is returned instead,
+ * so the flow can be demonstrated; in production it is only ever e-mailed.
+ */
+async function requestPasswordReset(db, body, notificationService) {
+  const email = v.email(body.email, 'email', { required: true });
+  const row = await User.findOne({ email, is_active: true }, { _id: 1, email: 1 }).session(sess(db)).lean();
+  if (!row) return { ok: true };
+  const code = crypto.randomBytes(24).toString('hex');
+  await User.updateOne(
+    { _id: row._id },
+    { $set: { reset_token_hash: sha256(code), reset_expires_at: new Date(time.clock.now().getTime() + RESET_MINUTES * 60000) } },
+    { session: sess(db) }
+  );
+  const link = `${config.webAppUrl}/reset-password?code=${code}`;
+  const sent = await notificationService
+    .sendEmail(row.email, 'Reset your Smart OPD password', `Open this link within ${RESET_MINUTES} minutes to choose a new password:\n\n${link}\n\nIf you did not ask for this, ignore this e-mail.`)
+    .catch(() => false);
+  if (!sent && config.env !== 'production') return { ok: true, resetLink: link };
+  return { ok: true };
+}
+
+/** POST /auth/reset-password { code, password }: sets the new password and uses up the code. */
+async function resetPassword(db, body) {
+  const code = v.str(body.code, 'code', { required: true, max: 100 });
+  const password = v.password(body.password, 'password', { required: true });
+  const row = await User.findOne({ reset_token_hash: sha256(code) }, { _id: 1, reset_expires_at: 1 }).session(sess(db)).lean();
+  if (!row || !row.reset_expires_at || row.reset_expires_at < time.clock.now()) {
+    throw badRequest('This reset link is invalid or has expired. Please ask for a new one.');
+  }
+  await User.updateOne(
+    { _id: row._id },
+    { $set: { password_hash: await hashPassword(password), reset_token_hash: null, reset_expires_at: null } },
+    { session: sess(db) }
+  );
+  return { ok: true };
 }
 
 // ---- Walk-in kiosk and demo patients (config.demoTools) ----
@@ -225,7 +268,6 @@ async function createGeneratedPatient(db, { fullName, domain, phone = null, date
     date_of_birth: dateOfBirth,
     priority_category: priorityCategory,
     admin_branch_id: null,
-    fcm_token: null,
     is_active: true,
     created_at: time.nowDb(),
   });
@@ -325,6 +367,8 @@ async function updateMe(db, user, body) {
 }
 
 module.exports = {
+  requestPasswordReset,
+  resetPassword,
   PRIORITY_CATEGORIES,
   ELDERLY_MIN_AGE,
   ageOn,

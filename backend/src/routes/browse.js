@@ -56,7 +56,7 @@ router.get('/branches/:id/departments', async (req, res) => {
       specialty: d.specialty,
       name: d.name,
       doctorCount: (await activeDoctorIds(db, d._id)).length,
-      // Live load (Eq. 6.5): waiting tokens ÷ remaining capacity of the department's sessions.
+      // Live load (Eq. 4.3): waiting tokens ÷ remaining capacity of the department's sessions.
       waiting: congestion.waiting,
       congestionRatio: congestion.ratio,
       congestionLevel: congestion.level,

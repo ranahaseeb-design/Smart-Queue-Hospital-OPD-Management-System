@@ -59,7 +59,7 @@ class Settings:
     log_level: str
     ai_service_token: str = ""  # shared secret expected in the X-AI-Service-Token header
     allow_unauthenticated: bool = False  # dev only: accept /ai/* calls when no token is configured
-    department_min_rows: int = 30  # Section 6.7.3: a "major" department has at least this many test rows
+    department_min_rows: int = 30  # Section 4.1.2: a "major" department has at least this many test rows
     department_tolerance: float = 1.2  # ... and is rejected if its MAE > tolerance x its baseline MAE
 
 

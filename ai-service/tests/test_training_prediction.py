@@ -1,4 +1,4 @@
-"""Integration tests: retraining (FR-22, Sections 6.4/6.7), the model registry and prediction (FR-06/FR-07)."""
+"""Integration tests: retraining (FR-22, Section 4.1.2), the model registry and prediction (FR-06/FR-07)."""
 
 from __future__ import annotations
 
@@ -81,7 +81,7 @@ def _no_reload(version):
 def test_retrain_predict_and_activate_flow(client, mongo, seed_wait_history, monkeypatch):
     seed_wait_history(days=40)
 
-    # --- first model: must beat the Eq. 6.2 baseline and becomes ACTIVE
+    # --- first model: must beat the Eq. 4.1 baseline and becomes ACTIVE
     response = client.post("/ai/models/retrain")
     assert response.status_code == 200, response.text
     first = response.json()
@@ -155,7 +155,7 @@ def test_retrain_predict_and_activate_flow(client, mongo, seed_wait_history, mon
     assert rows[second["version"]]["status"] == "REJECTED"
     assert db.to_bool(rows[version]["is_active"])
 
-    # --- a REJECTED version can never be activated manually (FR-22, Section 6.7.3)
+    # --- a REJECTED version can never be activated manually (FR-22, Section 4.1.2)
     response = client.post(f"/ai/models/{second['version']}/activate")
     assert response.status_code == 409, response.text
     assert "REJECTED" in response.json()["detail"]
@@ -284,7 +284,7 @@ def test_old_raw_id_bundle_still_loads_and_predicts(mongo):
 
 def test_start_delay_beyond_training_range_is_added():
     """A session starting later than any training row: the forest cannot extrapolate, so the excess
-    minutes_to_start is added (Eq. 6.2 treats the start delay as additive); inside the range the
+    minutes_to_start is added (Eq. 4.1 treats the start delay as additive); inside the range the
     forest alone decides. Works with recorded feature_max and, for older bundles, split thresholds."""
     import random
 

@@ -2,7 +2,7 @@
 /**
  * Pure (DB-free) queue maths shared by the live Prediction Service and the seed's
  * synthetic-history generator, so stored features_json values are computed
- * identically in both places (Section 6.3, FR-06).
+ * identically in both places (Section 4.1.2, FR-06).
  *
  * A queue context describes one queue (service point + day [+ doctor for OPD]) at time `now`:
  *   queue:              [{ id, status, priorityLevel, issuedAt: Date, calledAt: Date|null, completedAt: Date|null }]
@@ -62,7 +62,7 @@ function activeDoctorCount(sessions, now) {
 }
 
 /**
- * Build the Section 6.3 feature vector for `token` (which must be part of ctx.queue).
+ * Build the Section 4.1.2 feature vector for `token` (which must be part of ctx.queue).
  * Returns an object with exactly FEATURE_KEYS.
  */
 function computeFeatures(ctx, token, now) {
@@ -122,7 +122,7 @@ function computeFeatures(ctx, token, now) {
 }
 
 /**
- * Baseline estimate, Eq. 6.2: W = n_ahead * c_doctor + d_start.
+ * Baseline estimate, Eq. 4.1: W = n_ahead * c_doctor + d_start.
  * The priority tokens ahead (priority_ahead) are already counted in patients_ahead (computeFeatures
  * counts every WAITING token ordered before this one, priority or not), so adding n_priority again
  * would double-count them. priority_ahead is kept as a model feature only.
@@ -132,7 +132,7 @@ function baselineMinutes(f) {
 }
 
 /**
- * Bound a prediction (Section 6.4.3): non-negative and capped at the end of the doctor's
+ * Bound a prediction (Section 4.1.2): non-negative and capped at the end of the doctor's
  * session plus a 60-minute margin (only while the session end is still ahead).
  */
 function boundMinutes(minutes, now, session) {
@@ -155,7 +155,7 @@ function estimateRange(minutes, modelVersion) {
   return { minutes: m, low, high, modelVersion };
 }
 
-/** Congestion level from ratio (Eq. 6.5 thresholds). */
+/** Congestion level from ratio (Eq. 4.3 thresholds). */
 function classifyCongestion(ratio, thresholds) {
   if (ratio === null || ratio === undefined) return 'NORMAL';
   if (ratio >= thresholds.critical) return 'CRITICAL';
@@ -164,7 +164,7 @@ function classifyCongestion(ratio, thresholds) {
 }
 
 /**
- * Live congestion ratio for a department (Eq. 6.5): waiting tokens / remaining capacity this
+ * Live congestion ratio for a department (Eq. 4.3): waiting tokens / remaining capacity this
  * session, capacity = sum over doctors of remaining session minutes / avg consult minutes.
  * sessions: [{ doctorId, start, end, avgConsultMinutes }] for today.
  * In demo mode a finished session counts with its full length (clock time is ignored).
@@ -174,7 +174,7 @@ function liveCongestion({ waiting, sessions, now, demoAlwaysOpen, thresholds }) 
   for (const s of sessions) {
     let remaining;
     // DEMO_ALWAYS_OPEN keeps ended sessions accepting patients; their remaining capacity is one
-    // hour of consulting (Eq. 6.5 C_h), so demo congestion behaves like a busy hour instead of a
+    // hour of consulting (Eq. 4.3 C_h), so demo congestion behaves like a busy hour instead of a
     // whole fresh session (which no realistic queue could ever fill).
     if (now >= s.end) remaining = demoAlwaysOpen ? Math.min(60, (s.end - s.start) / MINUTE) : 0;
     else remaining = (s.end - (now > s.start ? now : s.start)) / MINUTE;
@@ -187,7 +187,7 @@ function liveCongestion({ waiting, sessions, now, demoAlwaysOpen, thresholds }) 
   return { waiting, capacity: round(capacity, 1), ratio, level: classifyCongestion(ratio, thresholds) };
 }
 
-/** Great-circle distance in km (Eq. 6.4, R = 6371 km). */
+/** Great-circle distance in km (haversine, Section 4.1.2, R = 6371 km). */
 function haversineKm(lat1, lng1, lat2, lng2) {
   const R = 6371;
   const toRad = (d) => (d * Math.PI) / 180;

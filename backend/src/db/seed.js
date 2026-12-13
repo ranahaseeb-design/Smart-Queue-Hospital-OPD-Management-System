@@ -957,7 +957,6 @@ async function seed(db, { historyDays = 60, now = time.clock.now(), logger = con
       date_of_birth: u.dateOfBirth,
       priority_category: u.priorityCategory,
       admin_branch_id: u.adminBranchId,
-      fcm_token: null,
       is_active: true,
       created_at: u.createdAt,
     }))

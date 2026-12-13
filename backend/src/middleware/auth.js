@@ -1,6 +1,6 @@
 'use strict';
 /**
- * JWT authentication and role guards (FR-01, NFR-04).
+ * JWT authentication and role guards (FR-01, SR-17).
  * The token carries { sub: userId, role }; the user row is re-loaded on every request so
  * deactivated accounts and role changes take effect immediately.
  */

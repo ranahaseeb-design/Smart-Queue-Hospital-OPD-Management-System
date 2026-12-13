@@ -220,3 +220,37 @@ test('unknown API route answers 404 in the contract error shape', async () => {
   assert.equal(res.status, 404);
   assert.equal(res.body.error.code, 'NOT_FOUND');
 });
+
+test('forgot / reset password (UC-01 A2): one-time link, 30-minute expiry, no account discovery', async () => {
+  const email = 'reset.me@example.com';
+  const reg = await ctx.api.post('/auth/register', null, { fullName: 'Reset Me', email, password: 'Old@12345' });
+  assert.equal(reg.status, 201, JSON.stringify(reg.body));
+
+  // Unknown addresses get the same answer, so the form cannot reveal who has an account.
+  const unknown = await ctx.api.post('/auth/forgot-password', null, { email: 'nobody@example.com' });
+  assert.deepEqual(unknown.body, { ok: true });
+  assert.equal((await ctx.api.post('/auth/forgot-password', null, { email: 'not-an-email' })).status, 400);
+
+  // Without SMTP (tests / development) the link is returned so the flow can be demonstrated.
+  const req = await ctx.api.post('/auth/forgot-password', null, { email });
+  assert.equal(req.status, 200, JSON.stringify(req.body));
+  const code = new URL(req.body.resetLink).searchParams.get('code');
+  assert.ok(code && code.length >= 32);
+  const stored = await ctx.models.User.findOne({ email }).lean();
+  assert.notEqual(stored.reset_token_hash, code, 'only a hash of the code is stored');
+
+  assert.equal((await ctx.api.post('/auth/reset-password', null, { code, password: 'short' })).status, 400);
+  assert.equal((await ctx.api.post('/auth/reset-password', null, { code: 'wrong', password: 'New@12345' })).status, 400);
+  assert.deepEqual((await ctx.api.post('/auth/reset-password', null, { code, password: 'New@12345' })).body, { ok: true });
+  assert.equal((await ctx.api.post('/auth/login', null, { identifier: email, password: 'Old@12345' })).status, 401);
+  assert.equal((await ctx.api.post('/auth/login', null, { identifier: email, password: 'New@12345' })).status, 200);
+  // The code works once only.
+  assert.equal((await ctx.api.post('/auth/reset-password', null, { code, password: 'Other@12345' })).status, 400);
+
+  // An expired code is refused.
+  const again = await ctx.api.post('/auth/forgot-password', null, { email });
+  const code2 = new URL(again.body.resetLink).searchParams.get('code');
+  await ctx.models.User.updateOne({ email }, { $set: { reset_expires_at: new Date(ctx.time.clock.now().getTime() - 1000) } });
+  assert.equal((await ctx.api.post('/auth/reset-password', null, { code: code2, password: 'New@12345' })).status, 400);
+  assertNoSecrets(assert, req.body);
+});

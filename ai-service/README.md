@@ -1,18 +1,18 @@
 # Smart OPD — AI Service
 
-The internal Python service for the AI module in Chapter 6 of the FYP documentation. It covers
+The internal Python service for the AI module in Section 4.1.2 of the FYP documentation. It covers
 waiting-time prediction with a Random Forest, branch ranking, hourly arrival and congestion
 forecasting, and model retraining and versioning.
 
 Only the **backend** calls it, through `AI_SERVICE_URL` on port **8000**. Patients and dashboards never
 reach it directly. Whenever this service is down or returns an error, the backend falls back
-silently to its own logic: the Eq. 6.2 baseline, JS scoring or the JS seasonal forecast. For this
+silently to its own logic: the Eq. 4.1 baseline, JS scoring or the JS seasonal forecast. For this
 reason every endpoint fails fast and answers with a plain `{"detail": "..."}` error.
 
 Stack: FastAPI + uvicorn, scikit-learn `RandomForestRegressor`, pandas, numpy, **pymongo 4**
 (MongoDB, shared with the backend), joblib. Python 3.11+.
 
-> **Training-data caveat (Sections 6.2, 6.9, 6.11).** The development database is seeded with
+> **Training-data caveat (Section 4.1.2, 6.9, 6.11).** The development database is seeded with
 > **synthetic** history (`tokens.is_synthetic: true`). Models trained on it only show that the pipeline
 > works end to end. Their metrics are **not** real-world accuracy and must not be reported as such.
 > Each model version records its `data_source` over all labelled rows used (training + test period):
@@ -30,11 +30,11 @@ ai-service/
 │   ├── main.py          FastAPI app, routes, error mapping
 │   ├── config.py        environment settings, hospital local time
 │   ├── db.py            pymongo client, counters ids, transactions, UTC <-> hospital time helpers
-│   ├── features.py      FEATURES (Section 6.3, contract order) + Eq. 6.2 baseline
+│   ├── features.py      FEATURES (Section 4.1.2, contract order) + Eq. 4.1 baseline
 │   ├── predictor.py     active-model loading/caching and prediction (FR-06, FR-07)
-│   ├── ranking.py       Eq. 6.3 branch scoring (FR-08, FR-09)
+│   ├── ranking.py       Eq. 4.2 branch scoring (FR-08, FR-09)
 │   ├── training.py      retraining, evaluation, acceptance, registry (FR-22)
-│   ├── forecasting.py   arrivals/congestion forecast job (FR-17, Eq. 6.5)
+│   ├── forecasting.py   arrivals/congestion forecast job (FR-17, Eq. 4.3)
 │   └── schemas.py       pydantic v2 request/response models (camelCase aliases)
 ├── scripts/train_cli.py retrain / list / activate / forecast from the command line
 ├── tests/               pytest suite (mongomock in-memory MongoDB, FastAPI TestClient)
@@ -123,7 +123,7 @@ live in each process.
 | `AI_MIN_TRAINING_ROWS` | `200` | Retraining is refused (400) below this many labelled tokens |
 | `AI_FORECAST_LOOKBACK_DAYS` | `182` | History window of the forecast job |
 | `LOG_LEVEL` | `INFO` | Python logging level |
-| `AI_DEPARTMENT_MIN_ROWS` | `30` | Test rows that make a department "major" for the Section 6.7.3 department rule |
+| `AI_DEPARTMENT_MIN_ROWS` | `30` | Test rows that make a department "major" for the Section 4.1.2 department rule |
 | `AI_DEPARTMENT_TOLERANCE` | `1.2` | A major department with MAE > tolerance × its baseline MAE rejects the model (min 1.0) |
 | `AI_SERVICE_TOKEN` | empty | **Required** shared secret expected in `X-AI-Service-Token` on `/ai/*` (empty → 503) |
 | `AI_ALLOW_UNAUTHENTICATED` | `false` | Dev only: accept `/ai/*` without a token when `AI_SERVICE_TOKEN` is empty |
@@ -140,7 +140,7 @@ With a replica-set URI the driver connects to the member host names stored in th
 configuration. If `rs0` was initiated as `127.0.0.1:27017` on the host, that name is wrong inside
 the container: add `directConnection=true` (single node) or initiate `rs0` with a reachable host name.
 
-### Command line (Section 6.8: scheduled or manual retraining)
+### Command line (Section 4.1.2: scheduled or manual retraining)
 
 ```bash
 python scripts/train_cli.py                      # retrain (same as POST /ai/models/retrain)
@@ -170,13 +170,13 @@ hospital time and convert to UTC, so the time-zone handling is exercised too). p
 only when a real client is created, so the suite also runs where pymongo cannot be installed.
 mongomock does not implement transactions; on it the writes run without one (the code path used on
 a standalone server). It covers:
-- feature order and the Eq. 6.2 baseline formula;
-- Eq. 6.3 normalisation (all-equal → 0), redistribution of the distance weight, and ordering;
+- feature order and the Eq. 4.1 baseline formula;
+- Eq. 4.2 normalisation (all-equal → 0), redistribution of the distance weight, and ordering;
 - `/ai/rank-branches`;
 - the training set: the first prediction per token, only called tokens, and chronological order;
 - refusal below 200 rows;
 - the full train → accept → predict → reject-equal → activate/retire → 404 flow;
-- the forecast job: scheduled hours only, Eq. 6.5 capacity including partial hours, congestion levels
+- the forecast job: scheduled hours only, Eq. 4.3 capacity including partial hours, congestion levels
   from the `settings` thresholds, Monday peaks, replacement of stale horizon rows, idempotency, horizons
   longer than 7 days, and an empty database;
 - the department rule, the REJECTED-cannot-be-activated rule, mixed/pilot data sources, old bundles,
@@ -211,14 +211,14 @@ reports whether the database answered.
   the cache straight away, so the first prediction after a model change does not reload the file and
   stays within the backend's 1.5 s timeout.
 - Builds the DataFrame with the features in the exact contract order. Predictions are bounded to be
-  non-negative and rounded to 0.1 (Section 6.4.3, step 4).
+  non-negative and rounded to 0.1 (Section 4.1.2, step 4).
 - Missing or null features are filled with the same rules used in training:
   `doctor_recent_consult` falls back to `doctor_avg_consult`, which falls back to 10, and everything
   else to 0. Only `patients_ahead` is required.
 - Returns **503** `{"detail": ...}` when there is no active model or its file is missing. The backend
-  then uses the Eq. 6.2 baseline.
+  then uses the Eq. 4.1 baseline.
 
-### `POST /ai/rank-branches` — FR-08, FR-09 (Eq. 6.3)
+### `POST /ai/rank-branches` — FR-08, FR-09 (Eq. 4.2)
 ```jsonc
 { "weights": { "wait": 0.6, "distance": 0.25, "congestion": 0.15 },
   "candidates": [ { "branchId": 1, "doctorId": 2, "predictedWaitMinutes": 55, "distanceKm": 3.2, "congestionRatio": 0.9 } ] }
@@ -230,7 +230,7 @@ candidates share the same value, the normalised value is 0. The score is
 weight is given to wait and congestion in proportion to their own weights. Ties are broken by the
 shorter predicted wait.
 
-### `POST /ai/jobs/forecast` — FR-17 (Section 6.6), input to FR-18
+### `POST /ai/jobs/forecast` — FR-17 (Section 4.1.2), input to FR-18
 Body `{"days": 7}` (optional, 1–31) → `{"generated": 39, "modelVersion": "rf-forecast"}`, plus
 additions `horizonStart`, `horizonEnd` and `evaluation {rfMae, baselineMae, trainRows, testRows, selected}`.
 
@@ -241,7 +241,7 @@ additions `horizonStart`, `horizonEnd` and `evaluation {rfMae, baselineMae, trai
    and their mean. The baseline is the mean of the same weekday and hour over the previous 4 weeks.
    Whichever is lower is used, giving `source` / `modelVersion` = `rf-forecast` or `seasonal-baseline`.
    The forest needs at least 50 fully lagged training rows; otherwise the baseline is used.
-3. Capacity follows Eq. 6.5: `C_h = Σ 60 / c_j` over the department's doctors on duty in that
+3. Capacity follows Eq. 4.3: `C_h = Σ 60 / c_j` over the department's doctors on duty in that
    hour, from `doctor_schedules` and `doctors.avg_consult_minutes`. A doctor on duty for only part of
    the hour counts pro rata, so 16:00–16:30 with c = 15 gives 2.0. As in the backend's live congestion
    ratio, only doctors who can take patients count: active doctor, active user account and active room
@@ -258,7 +258,7 @@ additions `horizonStart`, `horizonEnd` and `evaluation {rfMae, baselineMae, trai
    days starting **today 00:00** (hospital time), so the dashboard can show a complete day. Today's own
    tokens are never used as input. Horizons longer than 7 days are forecast recursively, week by week.
 
-### `POST /ai/models/retrain` — FR-22 (Sections 6.4, 6.7, 6.8)
+### `POST /ai/models/retrain` — FR-22 (Section 4.1.2, 6.7, 6.8)
 `→ {"version", "metrics": {mae, rmse, r2, within10, baselineMae, testRows}, "accepted", "activated"}`,
 plus additions `reason`, `activeModelMae` and `departmentCheck[]`.
 
@@ -267,13 +267,13 @@ plus additions `reason`, `activeModelMae` and `departmentCheck[]`.
   type. The target is the number of minutes from `issued_at` to `called_at`. Rows with missing or malformed features,
   negative waits or waits above 12 h are dropped as data-quality filters.
 - **Refused with 400** when fewer than 200 labelled rows exist, and **409** while another retrain runs.
-- **Split:** chronological 80/20 by `issued_at`. A random split would leak future data (Section 6.7.1).
+- **Split:** chronological 80/20 by `issued_at`. A random split would leak future data (Section 4.1.2).
 - **Tuning:** `RandomizedSearchCV` (`AI_SEARCH_ITER` iterations, default 8) with `TimeSeriesSplit(3)`
-  over the ranges in Section 6.4.2: `n_estimators` 100–300, `max_depth` 8–30 or None,
+  over the ranges in Section 4.1.2: `n_estimators` 100–300, `max_depth` 8–30 or None,
   `min_samples_leaf` 1–10, and `max_features` of `sqrt`, 0.5 or all.
-- **Metrics on the test period:** MAE, RMSE and R² (Eq. 6.6–6.8), plus the % of predictions with
-  |error| ≤ 10 min. `baselineMae` is Eq. 6.2 computed from the same stored features.
-- **Acceptance (Section 6.7.3):** the model's MAE must be below `baselineMae` **and**, when a model is
+- **Metrics on the test period:** MAE, RMSE and R² (the SR-20 metrics), plus the % of predictions with
+  |error| ≤ 10 min. `baselineMae` is Eq. 4.1 computed from the same stored features.
+- **Acceptance (Section 4.1.2):** the model's MAE must be below `baselineMae` **and**, when a model is
   already active, strictly below that model's MAE on the same test rows, **and** it must not be
   "systematically worse for any major department": a department with at least
   `AI_DEPARTMENT_MIN_ROWS` (default 30) test rows whose MAE exceeds `AI_DEPARTMENT_TOLERANCE`
@@ -310,20 +310,20 @@ for an unknown version and 409 when the version's model file is missing.
 |---|---|
 | FR-06 doctor-specific AI wait prediction | `predictor.py`, `/ai/predict-wait`. `doctor_id` and the doctor's consult statistics are features |
 | FR-07 continuous update of estimates | The backend re-calls `/ai/predict-wait` on every queue change. Responses are fast because the model is cached and loaded at startup |
-| FR-08 smart branch recommendation | `ranking.py`, `/ai/rank-branches` (Eq. 6.3) |
+| FR-08 smart branch recommendation | `ranking.py`, `/ai/rank-branches` (Eq. 4.2) |
 | FR-09 alternatives on congestion | Same scoring; congestion ratio is an input. The trigger logic lives in the backend |
-| FR-17 congestion forecasting / peak hours | `forecasting.py`, `/ai/jobs/forecast` (Eq. 6.5, thresholds, 80th-percentile peaks) |
+| FR-17 congestion forecasting / peak hours | `forecasting.py`, `/ai/jobs/forecast` (Eq. 4.3, thresholds, 80th-percentile peaks) |
 | FR-18 workload / resource allocation | Supplies the `forecasts` rows (expected arrivals vs capacity) that the backend turns into recommendations |
 | FR-22 model retraining management | `training.py`, `/ai/models/*`, `scripts/train_cli.py` |
 | NFR-07 accuracy measured against the baseline | Acceptance rule above. Every version stores `baselineMae` |
-| Section 6.10 privacy | The service never receives patient identity or location. Ranking gets only distances computed by the backend |
+| Section 4.1.2 privacy | The service never receives patient identity or location. Ranking gets only distances computed by the backend |
 
 ## Notes and limitations
 - Features must be computed identically at prediction time and training time. This service trusts
   `wait_predictions.features` as written by the backend.
 - Doctor, department and branch ids are one-hot encoded (see Versioning above); target encoding can
-  be evaluated once real data exist (Section 6.3).
-- Public-holiday flags (Section 6.6.1) are not modelled because there is no holiday collection.
+  be evaluated once real data exist (Section 4.1.2).
+- Public-holiday flags (Section 4.1.2) are not modelled because there is no holiday collection.
 - Capacity uses the **current** weekly schedules for every forecast hour. Historical schedule
   changes are not reconstructed.
 - The forecast replacement compares BSON dates (`forecast_hour >= today 00:00` converted to UTC), so it

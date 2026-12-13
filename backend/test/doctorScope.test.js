@@ -1,6 +1,6 @@
 'use strict';
 /**
- * Doctor scoping of staff queue operations (FR-12, NFR-04):
+ * Doctor scoping of staff queue operations (FR-12, SR-17):
  * - a doctor only calls / operates OPD tokens with their own doctor_id, even in a room they
  *   can access (shared rooms) and even when they have no patients waiting;
  * - schedule-derived room access only counts for TODAY's weekday (explicit assignments always).

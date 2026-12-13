@@ -2,7 +2,7 @@
 /**
  * FR-22 scheduled retraining. The Hospital Administrator picks OFF / DAILY / WEEKLY and an hour
  * (settings.retrainSchedule); the jobs runner calls runIfDue() every minute. A due run calls the
- * AI service's normal retrain job, so the Section 6.7.3 acceptance rules decide activation exactly
+ * AI service's normal retrain job, so the Section 4.1.2 acceptance rules decide activation exactly
  * as for a manual retrain. The outcome is remembered in settings key `lastScheduledRetrain`.
  */
 const time = require('../utils/time');

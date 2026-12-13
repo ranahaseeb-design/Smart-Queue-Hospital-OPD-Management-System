@@ -1,14 +1,14 @@
 'use strict';
 /**
- * Recommendation Service (FR-08, FR-09, Section 6.5).
+ * Recommendation Service (FR-08, FR-09, Section 4.1.2).
  *
  * Candidates: active departments of the requested standardised specialty (in active branches)
  * with at least one doctor accepting patients now. For every branch the doctor with the lowest
  * predicted wait for a hypothetical token joining now is used. Each candidate gets
- *   W = predicted wait, d = haversine distance (Eq. 6.4), rho = live congestion ratio (Eq. 6.5)
- * and is scored with Eq. 6.3 after min-max normalisation (lower = better). The AI service's
+ *   W = predicted wait, d = haversine distance (Section 4.1.2), rho = live congestion ratio (Eq. 4.3)
+ * and is scored with Eq. 4.2 after min-max normalisation (lower = better). The AI service's
  * /ai/rank-branches is used when available, otherwise the same scoring runs in JS.
- * The patient's coordinates are only used in memory and never stored or logged (NFR-05).
+ * The patient's coordinates are only used in memory and never stored or logged (SR-18).
  */
 const config = require('../config');
 const time = require('../utils/time');
@@ -53,7 +53,7 @@ function effectiveWeights(weights, hasLocation) {
   };
 }
 
-/** Eq. 6.3 scoring in JS: S = w1*norm(W) + w2*norm(d) + w3*norm(rho). */
+/** Eq. 4.2 scoring in JS: S = w1*norm(W) + w2*norm(d) + w3*norm(rho). */
 function scoreCandidates(candidates, weights) {
   const W = normalise(candidates.map((c) => c.predictedWaitMinutes));
   const D = normalise(candidates.map((c) => c.distanceKm));

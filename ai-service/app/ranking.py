@@ -1,4 +1,4 @@
-"""Branch recommendation scoring (Section 6.5.2, Eq. 6.3) — FR-08, FR-09.
+"""Branch recommendation scoring (Section 4.1.2, Eq. 4.2) — FR-08, FR-09.
 
 S_k = w1 * norm(W_k) + w2 * norm(d_k) + w3 * norm(rho_k), lower is better.
 Each factor is min-max normalised across the candidates; when all candidates have the

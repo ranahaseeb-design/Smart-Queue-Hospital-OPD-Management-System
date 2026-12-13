@@ -8,7 +8,7 @@
  *   GET  /api/ai-assistant/feedback/summary  (hospital / branch admin) thumbs counts + recent thumbs-down
  *
  * The landing / sign-in page uses it signed out (symptom routing, shortest wait, timings);
- * a patient JWT unlocks token status and booking. The location is used in memory only (NFR-05).
+ * a patient JWT unlocks token status and booking. The location is used in memory only (SR-18).
  */
 const config = require('../config');
 const { createRouter, badRequest, tooManyRequests, unauthorized, forbidden } = require('../utils/errors');

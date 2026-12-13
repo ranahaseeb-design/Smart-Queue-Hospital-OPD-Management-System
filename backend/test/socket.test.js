@@ -1,6 +1,6 @@
 'use strict';
 /**
- * Real-time channel (FR-05, NFR-01): JWT handshake, automatic user:<id> room, subscribe /
+ * Real-time channel (FR-05, SR-14): JWT handshake, automatic user:<id> room, subscribe /
  * unsubscribe authorisation per contract, and delivery of queue:updated, token:updated and
  * notification events after REST changes. Runs the real HTTP + Socket.IO server on a free port.
  */

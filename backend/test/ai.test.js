@@ -1,8 +1,8 @@
 'use strict';
 /**
- * AI service integration (Section 6, FR-06/07/08/17/22) against a fake FastAPI stand-in:
+ * AI service integration (Section 4.1.2, FR-06/07/08/17/22) against a fake FastAPI stand-in:
  * predictions, ranking, forecast job and model proxies use the AI when it answers, and the
- * backend falls back silently (Eq. 6.2 baseline, JS scoring, JS seasonal forecast) when it is
+ * backend falls back silently (Eq. 4.1 baseline, JS scoring, JS seasonal forecast) when it is
  * slow (1.5 s timeout) or down; model management then answers 503 AI_UNAVAILABLE.
  */
 const { test, before, after } = require('node:test');
@@ -312,7 +312,7 @@ test('AI service down: baseline predictions, JS ranking, baseline forecast, 503 
   assert.equal(health.body.ai, false);
 });
 
-test('Eq. 6.2 baseline does not double-count priority tokens already in patients_ahead', () => {
+test('Eq. 4.1 baseline does not double-count priority tokens already in patients_ahead', () => {
   const fb = require('../src/services/featureBuilder');
   const base = { patients_ahead: 3, priority_ahead: 0, doctor_avg_consult: 10, minutes_to_start: 0 };
   assert.equal(fb.baselineMinutes(base), 30);

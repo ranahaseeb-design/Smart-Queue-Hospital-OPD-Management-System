@@ -1,6 +1,6 @@
 'use strict';
 /**
- * Small server-side input validation helpers (NFR-04). Each helper returns the
+ * Small server-side input validation helpers (SR-17). Each helper returns the
  * normalised value or throws a 400 VALIDATION_ERROR.
  */
 const { badRequest } = require('./errors');

@@ -84,7 +84,7 @@ DEPARTMENT_OF = {1: 1, 2: 1, 3: 2, 4: 2}
 def _seed_wait_history(database, days: int = 40, per_session: int = 8, start: datetime = datetime(2026, 8, 3)) -> dict:
     """Synthetic tokens whose real wait depends on the doctor's *actual* consult time.
 
-    The Eq. 6.2 baseline uses the registered average (10 min) and is therefore biased per
+    The Eq. 4.1 baseline uses the registered average (10 min) and is therefore biased per
     doctor, while ``doctor_recent_consult`` lets the forest learn the true speed.
     A second, later prediction per token (patients_ahead = 0, higher ``_id``) checks that
     training uses the FIRST prediction of each token.
@@ -173,7 +173,7 @@ def seed_wait_history(mongo):
 
 # --------------------------------------------------------------------------- forecasting history
 
-# (branch_id, department_id) -> hourly capacity used in assertions (Eq. 6.5).
+# (branch_id, department_id) -> hourly capacity used in assertions (Eq. 4.3).
 DEPT1_CAPACITY = 60 / 10 + 60 / 12  # doctors 1 and 2, 09:00-13:00, Mon-Sat
 DEPT2_FULL_HOUR = 60 / 15  # doctor 3, 14:00-16:30, Mon-Fri
 DEPT2_HALF_HOUR = 30 / 15
@@ -194,7 +194,7 @@ def _seed_forecast_history(database, today: datetime, weeks: int = 9) -> None:
             {"_id": 3, "branch_id": 2, "specialty": "ENT", "name": "ENT", "is_active": True},
         ]
     )
-    # Doctor 5's user account and doctor 6's room are deactivated: like the backend's live Eq. 6.5,
+    # Doctor 5's user account and doctor 6's room are deactivated: like the backend's live Eq. 4.3,
     # they must not add forecast capacity although they still have schedules.
     database["users"].insert_many(
         [

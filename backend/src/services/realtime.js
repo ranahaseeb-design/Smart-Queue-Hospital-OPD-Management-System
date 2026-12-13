@@ -1,6 +1,6 @@
 'use strict';
 /**
- * Real-time update channel (Socket.IO) — FR-05, FR-15, NFR-01.
+ * Real-time update channel (Socket.IO) — FR-05, FR-15, SR-14.
  *
  * Connect with io(url, { auth: { token: "<jwt>" } }) — the handshake `auth` payload is the only
  * accepted place for the JWT (not the query string). Each socket joins user:<id>. Every

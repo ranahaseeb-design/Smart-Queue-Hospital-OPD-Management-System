@@ -293,7 +293,7 @@ test('linked LAB token after consultation; default counter; duplicate 409 (FR-04
 
   // lab staff operate their counter; a doctor cannot
   const labToken = await ctx.login('lab1');
-  // Roles matrix (Section 3.2): only doctors issue linked tokens; other staff of the branch get 403.
+  // Roles matrix (Table 2.4): only doctors issue linked tokens; other staff of the branch get 403.
   const notDoctor = await ctx.api.post(`/visits/${visitId}/linked-tokens`, labToken, { type: 'PHARMACY' });
   assert.equal(notDoctor.status, 403);
   assert.equal(notDoctor.body.error.code, 'FORBIDDEN');
@@ -359,7 +359,7 @@ test('feedback once per visit, only after a completed consultation (FR-20) and v
   assert.equal(demo.body[0].status, 'CLOSED');
 });
 
-test('notifications: stored IN_APP rows for issue/call/skip/recall; read-all; device token (FR-11)', async () => {
+test('notifications: stored IN_APP rows for issue/call/skip/recall; read-all (FR-11)', async () => {
   const res = await ctx.api.get('/notifications', P.b.token);
   assert.equal(res.status, 200);
   const messages = res.body.map((n) => n.message);
@@ -373,10 +373,6 @@ test('notifications: stored IN_APP rows for issue/call/skip/recall; read-all; de
 
   assert.deepEqual((await ctx.api.post('/notifications/read-all', P.b.token)).body, { ok: true });
   assert.ok((await ctx.api.get('/notifications', P.b.token)).body.every((n) => n.isRead));
-  assert.equal((await ctx.api.post('/notifications/device-token', P.b.token, { fcmToken: 'abc' })).status, 200);
-  assert.equal((await ctx.api.post('/notifications/device-token', P.b.token, {})).status, 400);
-  const row = await ctx.models.User.findById(P.b.user.id).lean();
-  assert.equal(row.fcm_token, 'abc');
 });
 
 test('every status change wrote exactly one queue event (FR-21)', async () => {

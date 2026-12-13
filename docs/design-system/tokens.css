@@ -8,7 +8,7 @@
  * accents). Light is opt-in: the theme toggle sets <html data-theme="light">; data-theme="dark"
  * or no attribute gives the dark theme. The OS colour scheme is not followed.
  *
- * Contrast (NFR-03, elderly users): body text >= 7:1 on its surface; muted text >= 4.5:1.
+ * Contrast (SR-16, elderly users): body text >= 7:1 on its surface; muted text >= 4.5:1.
  * Emerald is light, so text ON emerald is dark (--color-on-primary), never white.
  */
 

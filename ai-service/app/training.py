@@ -1,16 +1,16 @@
-"""Offline training, evaluation and registration of waiting-time models (Sections 6.4, 6.7, 6.8) — FR-22.
+"""Offline training, evaluation and registration of waiting-time models (Section 4.1.2, 6.7, 6.8) — FR-22.
 
 Training set: the FIRST ``wait_predictions`` document of every token (lowest integer ``_id``; its
 embedded ``features`` object is the feature vector known when the token was issued) joined with
-the token's actual wait ``called_at - issued_at`` in minutes (Section 6.1). ``called_at`` is the
+the token's actual wait ``called_at - issued_at`` in minutes (Section 4.1.2). ``called_at`` is the
 FIRST call: the backend never overwrites it on a recall (a recall is only a RECALLED queue_event).
 All queue types are used.
 
 Procedure:
-1. Chronological 80/20 split by ``issued_at`` (Section 6.7.1 — a random split would leak the future).
-2. RandomizedSearchCV with TimeSeriesSplit over the Section 6.4.2 ranges on the training part.
-3. Test-period metrics (Eq. 6.6-6.8, within +/-10 min) and the Eq. 6.2 baseline MAE.
-4. Acceptance (Section 6.7.3): MAE < baseline MAE, when a model is active MAE < the active
+1. Chronological 80/20 split by ``issued_at`` (Section 4.1.2 — a random split would leak the future).
+2. RandomizedSearchCV with TimeSeriesSplit over the Section 4.1.2 ranges on the training part.
+3. Test-period metrics (the SR-20 metrics, within +/-10 min) and the Eq. 4.1 baseline MAE.
+4. Acceptance (Section 4.1.2): MAE < baseline MAE, when a model is active MAE < the active
    model's MAE on the same test rows, AND the model is "not systematically worse for any major
    department": every department with >= AI_DEPARTMENT_MIN_ROWS (default 30) test rows must have
    MAE <= AI_DEPARTMENT_TOLERANCE (default 1.2) x its own baseline MAE. Smaller departments are
@@ -47,10 +47,10 @@ log = logging.getLogger(__name__)
 RANDOM_STATE = 42
 TEST_FRACTION = 0.2
 MAX_PLAUSIBLE_WAIT_MINUTES = 12 * 60  # data-quality filter: a token called >12 h after issue is not a real wait
-# "Not systematically worse for any major department" (Section 6.7.3): thresholds are
+# "Not systematically worse for any major department" (Section 4.1.2): thresholds are
 # settings.department_min_rows / settings.department_tolerance (env-overridable).
 
-# Section 6.4.2 candidate ranges, kept small so a retrain finishes in reasonable time.
+# Section 4.1.2 candidate ranges, kept small so a retrain finishes in reasonable time.
 PARAM_DISTRIBUTIONS: dict[str, list[Any]] = {
     "n_estimators": [100, 150, 200, 300],
     "max_depth": [8, 12, 16, 20, 30, None],
@@ -157,7 +157,7 @@ def build_pipeline() -> Pipeline:
 
 
 def _search_model(X: pd.DataFrame, y: pd.Series) -> tuple[Pipeline, dict, float]:
-    """Section 6.4.2: hyperparameter search with time-series cross-validation on the training period.
+    """Section 4.1.2: hyperparameter search with time-series cross-validation on the training period.
 
     The encoder is refitted inside every CV fold (part of the pipeline), so no id seen only in a
     validation fold leaks into training. Returned hyperparameters use the plain forest names.
@@ -188,7 +188,7 @@ def _feature_importances(pipeline: Pipeline) -> dict[str, float]:
 
 
 def _scores(y_true: np.ndarray, y_pred: np.ndarray) -> tuple[float, float, float, float]:
-    """MAE, RMSE, R^2 and % within +/-10 minutes (Eq. 6.6-6.8, Section 6.7.2)."""
+    """MAE, RMSE, R^2 and % within +/-10 minutes (the SR-20 metrics, Section 4.1.2)."""
     errors = np.abs(y_true - y_pred)
     r2 = float(r2_score(y_true, y_pred)) if len(y_true) > 1 else 0.0
     return (
@@ -200,7 +200,7 @@ def _scores(y_true: np.ndarray, y_pred: np.ndarray) -> tuple[float, float, float
 
 
 def _metrics(y_true: np.ndarray, y_pred: np.ndarray, baseline_mae: float, y_base: np.ndarray | None = None) -> dict:
-    """Model scores on the test period, plus the same scores of the Eq. 6.2 baseline when given."""
+    """Model scores on the test period, plus the same scores of the Eq. 4.1 baseline when given."""
     mae, rmse, r2, within10 = _scores(y_true, y_pred)
     out = {
         "mae": mae,
@@ -217,7 +217,7 @@ def _metrics(y_true: np.ndarray, y_pred: np.ndarray, baseline_mae: float, y_base
 
 
 def _department_check(test_X: pd.DataFrame, y_true: np.ndarray, y_pred: np.ndarray, y_base: np.ndarray) -> list[dict]:
-    """Per-department MAE vs the Eq. 6.2 baseline (Section 6.7.3).
+    """Per-department MAE vs the Eq. 4.1 baseline (Section 4.1.2).
 
     ``major``: at least ``settings.department_min_rows`` test rows. ``rejects``: a major department
     whose MAE exceeds ``settings.department_tolerance`` x its baseline MAE -> the model is rejected.
@@ -355,7 +355,7 @@ def _retrain_locked(now: datetime) -> dict:
     metrics["syntheticShareTest"] = share_test
     department_check = _department_check(X_test, y_true, y_pred, y_base)
 
-    # Compare with the currently active model on the same test rows (FR-22, Section 6.8).
+    # Compare with the currently active model on the same test rows (FR-22, Section 4.1.2).
     current = active_version()
     active_mae_raw: float | None = None
     if current:
@@ -366,7 +366,7 @@ def _retrain_locked(now: datetime) -> dict:
             log.warning("Active model %s could not be evaluated: %s", current, exc)
     active_mae = round(active_mae_raw, 2) if active_mae_raw is not None else None
 
-    # Acceptance (Section 6.7.3) on unrounded values; strictly lower MAE is required.
+    # Acceptance (Section 4.1.2) on unrounded values; strictly lower MAE is required.
     beats_baseline = model_mae < baseline_mae
     beats_active = active_mae_raw is None or model_mae < active_mae_raw
     failing_departments = [d for d in department_check if d["rejects"]]
@@ -489,7 +489,7 @@ class ModelNotFoundError(Exception):
 def activate(version: str) -> dict:
     """Make ``version`` the only active model; the previously active one becomes RETIRED.
 
-    Only versions that passed the Section 6.7.3 acceptance rules (ACTIVE, or RETIRED for a
+    Only versions that passed the Section 4.1.2 acceptance rules (ACTIVE, or RETIRED for a
     rollback) can be activated; a REJECTED version answers 409 (FR-22).
     """
     versions = db.get_db()["model_versions"]
@@ -498,7 +498,7 @@ def activate(version: str) -> dict:
         raise ModelNotFoundError(f"Model version {version} not found.")
     if str(row.get("status")).upper() == "REJECTED":
         raise TrainingError(
-            f"Model version {version} was REJECTED by the acceptance rules (Section 6.7.3: it did not beat the "
+            f"Model version {version} was REJECTED by the acceptance rules (Section 4.1.2: it did not beat the "
             "baseline / active model or was worse for a major department) and cannot be activated. "
             "Retrain to obtain an accepted version.",
             status_code=409,

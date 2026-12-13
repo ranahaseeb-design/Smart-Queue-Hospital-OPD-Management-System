@@ -1,12 +1,12 @@
 'use strict';
 /**
- * Peak-hour and congestion forecasting (FR-17, Section 6.6).
+ * Peak-hour and congestion forecasting (FR-17, Section 4.1.2).
  *
  * POST /admin/forecasts/run first asks the AI service (/ai/jobs/forecast). If it is unavailable,
  * the JS seasonal baseline runs instead:
  *   expected arrivals(dept, hour h of date D) = mean arrivals at the same weekday + hour over the
  *     last 4 weeks of history,
- *   capacity C_h = sum over doctors on duty in h of (minutes on duty in h / avg consult)   (Eq. 6.5)
+ *   capacity C_h = sum over doctors on duty in h of (minutes on duty in h / avg consult)   (Eq. 4.3)
  *   congestion level from rho = expected / capacity and the configured thresholds,
  *   is_peak = expected > 80th percentile of the department's hourly arrival history.
  * Forecasts are generated hourly for the next 7 days.
@@ -265,4 +265,57 @@ async function listForecasts(db, { branchId = null, departmentId = null, date = 
   return rows.map(toForecast);
 }
 
-module.exports = { ENGINE_LABELS, runBaselineForecast, runForecasts, listForecasts, forecastRows, toForecast, percentile, loadCapacity };
+/**
+ * Status banner for the Forecasts and Overview pages: which engine produced today's forecasts
+ * (Random Forest in the AI service, or the seasonal baseline), its backtest, and the active
+ * waiting-time model's size and accuracy.
+ */
+async function status() {
+  const since = time.startOfDay(time.clock.now());
+  const rows = await Forecast.aggregate([
+    { $match: { forecast_hour: { $gte: since } } },
+    { $group: { _id: '$source', rows: { $sum: 1 }, generatedAt: { $max: '$generated_at' } } },
+  ]);
+  const latest = rows.sort((a, b) => new Date(b.generatedAt) - new Date(a.generatedAt))[0] || null;
+  const lastRunDoc = await Setting.findById('lastForecastRun').lean();
+  const lastRun = lastRunDoc ? lastRunDoc.value : null;
+  let waitModel = null;
+  let aiAvailable = true;
+  try {
+    const versions = await ai.listModels();
+    const active = (versions || []).find((m) => m.isActive);
+    if (active) {
+      waitModel = {
+        version: active.version,
+        trainedAt: active.trainedAt,
+        trainingRows: active.trainingRows,
+        testRows: active.metrics ? active.metrics.testRows : null,
+        maeMinutes: active.metrics ? active.metrics.mae : null,
+        baselineMaeMinutes: active.metrics ? active.metrics.baselineMae : null,
+        r2: active.metrics ? active.metrics.r2 : null,
+        within10: active.metrics ? active.metrics.within10 : null,
+      };
+    }
+  } catch {
+    aiAvailable = false;
+  }
+  return {
+    aiAvailable,
+    forecast: latest
+      ? {
+        source: latest._id,
+        engine: ENGINE_LABELS[latest._id] || latest._id,
+        isRandomForest: latest._id === 'rf-forecast',
+        rows: latest.rows,
+        generatedAt: time.toApi(latest.generatedAt),
+        // Backtest of the run that wrote these rows (Section 4.1.2): RF vs seasonal baseline MAE.
+        evaluation: lastRun && lastRun.engine === latest._id ? lastRun.evaluation : null,
+        // Why the last run fell back to the seasonal baseline (null when it did not).
+        fallbackReason: latest._id === 'baseline' && lastRun && lastRun.engine === 'baseline' ? lastRun.fallbackReason || null : null,
+      }
+      : null,
+    waitModel,
+  };
+}
+
+module.exports = { status, ENGINE_LABELS, runBaselineForecast, runForecasts, listForecasts, forecastRows, toForecast, percentile, loadCapacity };

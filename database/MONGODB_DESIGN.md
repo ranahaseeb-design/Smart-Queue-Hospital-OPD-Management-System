@@ -5,7 +5,7 @@ AI service uses **pymongo** against the same database. This file is the shared c
 the two; it replaces the former MySQL schema (`database/schema.mysql.sql`, still in git history).
 
 **The REST API does not change** (`docs/API_CONTRACT.md`): same paths, same JSON, and ids stay
-**integers**, so the dashboards and the Flutter app work unchanged.
+**integers**, so the web app works unchanged.
 
 ## Conventions
 
@@ -44,7 +44,7 @@ the two; it replaces the former MySQL schema (`database/schema.mysql.sql`, still
 | Collection | Fields (besides integer `_id`) | Indexes / constraints |
 |---|---|---|
 | `branches` | name, address, latitude, longitude, status (ACTIVE/INACTIVE) | |
-| `users` | full_name, email?, phone?, password_hash, role, date_of_birth? (string `YYYY-MM-DD`), priority_category, admin_branch_id?, fcm_token?, is_active, created_at | unique sparse `email`, unique sparse `phone` |
+| `users` | full_name, email?, phone?, password_hash, role, date_of_birth? (string `YYYY-MM-DD`), priority_category, admin_branch_id?, reset_token_hash?, reset_expires_at?, is_active, created_at | unique sparse `email`, unique sparse `phone` |
 | `departments` | branch_id, specialty, name, is_active | `{branch_id, specialty}`, `specialty` |
 | `service_points` | branch_id, type (OPD/LAB/PHARMACY), name, is_active | `branch_id` |
 | `doctors` | user_id, department_id, avg_consult_minutes, is_active | unique `user_id`, `department_id` |
