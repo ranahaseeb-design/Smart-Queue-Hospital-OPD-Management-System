@@ -37,6 +37,7 @@ ai-service/
 │   ├── forecasting.py   arrivals/congestion forecast job (FR-17, Eq. 4.3)
 │   └── schemas.py       pydantic v2 request/response models (camelCase aliases)
 ├── scripts/train_cli.py retrain / list / activate / forecast from the command line
+├── scripts/generate_dataset.py  realistic dummy OPD history -> MongoDB + data/opd_wait_dataset.csv
 ├── tests/               pytest suite (mongomock in-memory MongoDB, FastAPI TestClient)
 ├── models/              <version>.joblib files (git-ignored)
 ├── requirements.txt     runtime pins;  requirements-dev.txt adds pytest + httpx + mongomock
@@ -139,6 +140,42 @@ docker run -p 8000:8000 -v opd-models:/app/models \
 With a replica-set URI the driver connects to the member host names stored in the replica-set
 configuration. If `rs0` was initiated as `127.0.0.1:27017` on the host, that name is wrong inside
 the container: add `directConnection=true` (single node) or initiate `rs0` with a reachable host name.
+
+### Dummy dataset (training data)
+
+A new project has no real hospital history, so `scripts/generate_dataset.py` simulates it: 90 days
+(by default) of OPD sessions for every doctor in the database, with the patterns a real Lahore
+OPD shows. Each pattern is a named setting at the top of the script:
+
+| Pattern | Setting |
+|---|---|
+| Specialty speed and demand (Cardiology slow, Dermatology fast, General Medicine busiest) | `SPECIALTY` |
+| Monday busiest, Sunday quietest | `WEEKDAY_DEMAND` |
+| Winter flu / smog and summer heat seasons | `SEASON_DEMAND` |
+| Morning rush, patients queueing before the doctor arrives | `ARRIVALS_MORNING`, `MORNING_UTILISATION` |
+| Each doctor has their own speed; elderly and emergency patients take longer; doctors speed up when 15+ wait | `DOCTOR_SPEED_RANGE`, `*_CONSULT_FACTOR`, `RUSH_*` |
+| Doctors start late (sometimes very late), tea breaks, Friday prayer break | `DOCTOR_LATE_MINUTES`, `BREAK_CHANCE`, `FRIDAY_PRAYER_BREAK` |
+| Priority patients, emergencies, absent / recalled, cancelled, appointments, lab and pharmacy referrals | `CHANCE` |
+
+For every token it stores the 14 features the backend would have seen at issue time (same rules as
+`backend/src/services/featureBuilder.js`) and the real wait that followed, writes everything the
+live backend writes (tokens, queue events, predictions, visits, appointments, feedback, doctors'
+rolling averages; all flagged `is_synthetic`) and saves one CSV row per token in
+`data/opd_wait_dataset.csv` (git-ignored) for inspection in Excel. Real tokens and today's queues
+are never touched; running it again replaces the synthetic history.
+
+```bash
+cd backend && npm run seed        # once: branches, departments, doctors, schedules, accounts
+cd ../ai-service
+python scripts/generate_dataset.py                 # 90 days -> MongoDB + CSV  (--days 120, --random-seed 7)
+python scripts/train_cli.py                        # train the Random Forest on it
+python scripts/train_cli.py forecast               # refresh the congestion forecasts
+```
+
+With the default settings (seed 2026): about 660 OPD tokens a day, average wait 31 min (morning
+46, evening 18; Monday 51, Sunday 15), Eq. 4.1 baseline MAE 9.8 min on OPD tokens. The Random
+Forest trained on it: MAE 5.78 min vs 6.8 for the baseline on the same test rows (all queues),
+R² 0.875, 83 % of patients within ±10 min.
 
 ### Command line (Section 4.1.2: scheduled or manual retraining)
 

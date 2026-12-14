@@ -212,6 +212,9 @@ async function dashboard(db, branchId, now = time.clock.now(), { detail = true }
 
   const waiting = tokens.filter((t) => t.status === 'WAITING');
   const waits = waiting.map(waitOf);
+  const calledWaits = tokens
+    .filter((t) => t.queue_type === 'OPD' && t.called_at)
+    .map((t) => Math.max(0, (ms(t.called_at) - ms(t.issued_at)) / 60000));
   const allOnDuty = new Set();
   for (const sessions of sessionsByDept.values()) onDutyDoctors(sessions, now).forEach((id) => allOnDuty.add(id));
   const doctorsByDept = detail
@@ -298,7 +301,8 @@ async function dashboard(db, branchId, now = time.clock.now(), { detail = true }
       waiting: waiting.length,
       inService: tokens.filter((t) => t.status === 'CALLED' || t.status === 'IN_SERVICE').length,
       completedToday: tokens.filter((t) => t.status === 'COMPLETED').length,
-      avgWaitMinutes: r1(mean(waits)),
+      // Average actual OPD wait today (issue → call), the same measure as the hourly trend.
+      avgWaitMinutes: r1(mean(calledWaits)),
       maxWaitMinutes: waits.length ? r1(Math.max(...waits)) : null,
       activeDoctors: allOnDuty.size,
       activeServicePoints,

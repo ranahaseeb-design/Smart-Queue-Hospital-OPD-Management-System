@@ -140,7 +140,7 @@ export default function OverviewPage() {
     },
     { key: 'inService', label: 'Being served', value: kpis.inService, icon: 'doctors', trend: trendSeries(trend, 'inService') },
     { key: 'completed', label: 'Completed today', value: kpis.completedToday, icon: 'check', tone: 'success', trend: trendSeries(trend, 'completed') },
-    { key: 'avg', label: 'Average wait', value: kpis.avgWaitMinutes, unit: 'min', icon: 'schedules', trend: trendSeries(trend, 'avgWaitMinutes') },
+    { key: 'avg', label: 'Average wait', value: kpis.avgWaitMinutes, unit: 'min', icon: 'schedules', hint: 'OPD, from token to call, today', trend: trendSeries(trend, 'avgWaitMinutes') },
     { key: 'doctors', label: 'Doctors on duty', value: kpis.activeDoctors, icon: 'doctors' },
     {
       key: 'congested', label: 'Busy departments', value: congested, icon: 'alert', tone: congested ? 'warning' : 'default',

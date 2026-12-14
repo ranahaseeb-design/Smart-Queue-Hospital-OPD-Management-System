@@ -34,8 +34,11 @@ questions. The API details live in [API_CONTRACT.md](API_CONTRACT.md) and the bu
   WAITING tokens, so stored estimates always come from the running model and rules.
 - **Forecasts (FR-17):** the hourly forecast keeps the Random Forest unless the seasonal baseline's
   MAE is more than 2 % better in the back-test; every forecast row says which engine produced it.
-- **Data:** the seeded history (about 60 days) is synthetic and flagged `is_synthetic`. Model metrics
-  on it show that the pipeline works, not real-world accuracy (Section 4.1.2).
+- **Data:** there is no real hospital history yet, so the training data is synthetic and flagged
+  `is_synthetic`: 60 days from `npm run seed`, or 90 days (configurable) from
+  `ai-service/scripts/generate_dataset.py`, a simulation with documented real-life patterns
+  (weekday and seasonal demand, morning rush, late doctors, breaks, emergencies, no-shows). Model
+  metrics on it show that the pipeline works, not real-world accuracy (Section 4.1.2).
 
 ## Notifications and scheduled jobs
 

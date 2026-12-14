@@ -94,7 +94,17 @@ npm run seed
 ```
 
 AI service on its own: `cd ai-service && pip install -r requirements.txt && uvicorn app.main:app --port 8000`.
-Train a model with `python scripts/train_cli.py` or from Admin › Model Management.
+
+**Training data.** `npm run seed` already adds 60 days of history. For a fuller, more realistic
+dataset, generate it in Python and train the model on it (details in
+[ai-service/README.md](ai-service/README.md#dummy-dataset-training-data)):
+
+```bash
+cd ai-service
+python scripts/generate_dataset.py     # 90 days of realistic OPD history -> MongoDB + data/opd_wait_dataset.csv
+python scripts/train_cli.py            # train the Random Forest (or Admin › Model Management › Retrain)
+python scripts/train_cli.py forecast   # refresh the congestion forecasts
+```
 
 ## Demo accounts
 
@@ -143,7 +153,7 @@ simulator" to the Patient Portal that puts 5 demo patients into a doctor's queue
 | Component | Command | Suite |
 |---|---|---|
 | Backend | `cd backend && npm test` | 150 tests (node:test + supertest, temporary MongoDB databases) |
-| AI service | `cd ai-service && pytest` | 45 tests |
+| AI service | `cd ai-service && pytest` | 47 tests |
 | Web app | `cd frontend && npx vitest run` | 246 tests |
 | End-to-end smoke | `node scripts/e2e-smoke.mjs` (backend running) | patient → doctor → lab → admin |
 

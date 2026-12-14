@@ -348,6 +348,16 @@ test('live dashboard KPIs (FR-15) with branch scoping', async () => {
   assert.equal((await ctx.api.get('/admin/dashboard?branchId=2', branchAdmin)).status, 403);
   const filtered = await ctx.api.get('/admin/dashboard?branchId=2', admin);
   assert.equal(filtered.body.kpis.waiting, 2);
+  // "Average wait" is the actual OPD wait today (issue → call), so it is not blank when nobody waits.
+  const opd = await ctx.models.Token.findOne({ queue_type: 'OPD', status: 'WAITING' }).lean();
+  const calledAt = new Date(new Date(opd.issued_at).getTime() + 12 * 60000);
+  await ctx.models.Token.updateOne({ _id: opd._id }, { $set: { called_at: calledAt } });
+  try {
+    const withCall = await ctx.api.get('/admin/dashboard', admin);
+    assert.equal(withCall.body.kpis.avgWaitMinutes, 12);
+  } finally {
+    await ctx.models.Token.updateOne({ _id: opd._id }, { $set: { called_at: null } });
+  }
 });
 
 test('reports: five types as JSON and CSV (FR-16)', async () => {
